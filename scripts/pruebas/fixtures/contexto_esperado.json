@@ -1,0 +1,1237 @@
+{
+ "nota": "Valores de referencia del script de Python (scripts/spy_contexto.py) para el lote spy_precios_min.json",
+ "dias": [
+  "2026-11-11",
+  "2026-11-12",
+  "2026-11-13",
+  "2026-11-16",
+  "2026-11-17",
+  "2026-11-18",
+  "2026-11-19",
+  "2026-11-20",
+  "2026-11-23",
+  "2026-11-24",
+  "2026-11-25"
+ ],
+ "casos": [
+  {
+   "fecha": "2026-11-23",
+   "hora": "09:30:30",
+   "instante": "2026-11-23T09:30:30-05:00",
+   "motivo": "fuera_de_sesion"
+  },
+  {
+   "fecha": "2026-11-23",
+   "hora": "09:44:59",
+   "instante": "2026-11-23T09:44:59-05:00",
+   "strike": 718,
+   "tipo": "CALL",
+   "valores": {
+    "spyPrecioDecision": 717.46,
+    "ema9": 698.9,
+    "ema21": 701.11,
+    "vwap": 720.88,
+    "rsi": 66.18,
+    "bbWidthPct": 3.4061,
+    "delta": 0.4889,
+    "velaEstado": "en_formacion",
+    "scoreScript": 2,
+    "checklistScript": [
+     true,
+     true,
+     false,
+     false,
+     false
+    ],
+    "regAtr": 5.8867,
+    "regAtrDiario": 13.5947,
+    "regGap": 2.5392,
+    "regRangoAp": null,
+    "regCruces": 0,
+    "regEfic": null
+   },
+   "score": 2,
+   "detalle": [
+    true,
+    true,
+    false,
+    false,
+    false
+   ],
+   "en_formacion": true,
+   "minutos_en_vela": 14
+  },
+  {
+   "fecha": "2026-11-23",
+   "hora": "09:45:00",
+   "instante": "2026-11-23T09:45:00-05:00",
+   "strike": 718,
+   "tipo": "CALL",
+   "valores": {
+    "spyPrecioDecision": 717.12,
+    "ema9": 698.83,
+    "ema21": 701.08,
+    "vwap": 720.81,
+    "rsi": 65.95,
+    "bbWidthPct": 3.3771,
+    "delta": 0.4821,
+    "velaEstado": "cerrada",
+    "scoreScript": 2,
+    "checklistScript": [
+     true,
+     true,
+     false,
+     false,
+     false
+    ],
+    "regAtr": 5.8867,
+    "regAtrDiario": 13.5947,
+    "regGap": 2.5392,
+    "regRangoAp": null,
+    "regCruces": 0,
+    "regEfic": null
+   },
+   "score": 2,
+   "detalle": [
+    true,
+    true,
+    false,
+    false,
+    false
+   ],
+   "en_formacion": false,
+   "minutos_en_vela": 15
+  },
+  {
+   "fecha": "2026-11-23",
+   "hora": "10:00:00",
+   "instante": "2026-11-23T10:00:00-05:00",
+   "strike": 722,
+   "tipo": "CALL",
+   "valores": {
+    "spyPrecioDecision": 720.99,
+    "ema9": 703.26,
+    "ema21": 702.89,
+    "vwap": 720.35,
+    "rsi": 68.67,
+    "bbWidthPct": 4.2685,
+    "delta": 0.4792,
+    "velaEstado": "cerrada",
+    "scoreScript": 3,
+    "checklistScript": [
+     true,
+     true,
+     false,
+     true,
+     false
+    ],
+    "regAtr": 5.8334,
+    "regAtrDiario": 13.5947,
+    "regGap": 2.5392,
+    "regRangoAp": null,
+    "regCruces": 1,
+    "regEfic": null
+   },
+   "score": 3,
+   "detalle": [
+    true,
+    true,
+    false,
+    true,
+    false
+   ],
+   "en_formacion": false,
+   "minutos_en_vela": 15
+  },
+  {
+   "fecha": "2026-11-23",
+   "hora": "10:05:00",
+   "instante": "2026-11-23T10:05:00-05:00",
+   "strike": 722,
+   "tipo": "CALL",
+   "valores": {
+    "spyPrecioDecision": 721.82,
+    "ema9": 706.98,
+    "ema21": 704.61,
+    "vwap": 720.43,
+    "rsi": 69.24,
+    "bbWidthPct": 5.0474,
+    "delta": 0.4961,
+    "velaEstado": "en_formacion",
+    "scoreScript": 3,
+    "checklistScript": [
+     true,
+     true,
+     false,
+     true,
+     false
+    ],
+    "regAtr": 5.5378,
+    "regAtrDiario": 13.5947,
+    "regGap": 2.5392,
+    "regRangoAp": 0.829,
+    "regCruces": 1,
+    "regEfic": null
+   },
+   "score": 3,
+   "detalle": [
+    true,
+    true,
+    false,
+    true,
+    false
+   ],
+   "en_formacion": true,
+   "minutos_en_vela": 5
+  },
+  {
+   "fecha": "2026-11-23",
+   "hora": "10:30:00",
+   "instante": "2026-11-23T10:30:00-05:00",
+   "strike": 727,
+   "tipo": "CALL",
+   "valores": {
+    "spyPrecioDecision": 726.14,
+    "ema9": 710.93,
+    "ema21": 706.63,
+    "vwap": 721.16,
+    "rsi": 72.05,
+    "bbWidthPct": 5.9636,
+    "delta": 0.4815,
+    "velaEstado": "cerrada",
+    "scoreScript": 2,
+    "checklistScript": [
+     true,
+     false,
+     false,
+     true,
+     false
+    ],
+    "regAtr": 5.5812,
+    "regAtrDiario": 13.5947,
+    "regGap": 2.5392,
+    "regRangoAp": 0.829,
+    "regCruces": 1,
+    "regEfic": null
+   },
+   "score": 2,
+   "detalle": [
+    true,
+    false,
+    false,
+    true,
+    false
+   ],
+   "en_formacion": false,
+   "minutos_en_vela": 15
+  },
+  {
+   "fecha": "2026-11-23",
+   "hora": "10:47:12",
+   "instante": "2026-11-23T10:47:12-05:00",
+   "strike": 724,
+   "tipo": "CALL",
+   "valores": {
+    "spyPrecioDecision": 723.39,
+    "ema9": 715.66,
+    "ema21": 709.67,
+    "vwap": 724.23,
+    "rsi": 67.58,
+    "bbWidthPct": 7.0206,
+    "delta": 0.4859,
+    "velaEstado": "en_formacion",
+    "scoreScript": 2,
+    "checklistScript": [
+     false,
+     true,
+     false,
+     true,
+     false
+    ],
+    "regAtr": 5.1837,
+    "regAtrDiario": 13.5947,
+    "regGap": 2.5392,
+    "regRangoAp": 0.829,
+    "regCruces": 2,
+    "regEfic": 0.3038
+   },
+   "score": 2,
+   "detalle": [
+    false,
+    true,
+    false,
+    true,
+    false
+   ],
+   "en_formacion": true,
+   "minutos_en_vela": 2
+  },
+  {
+   "fecha": "2026-11-23",
+   "hora": "11:29:59",
+   "instante": "2026-11-23T11:29:59-05:00",
+   "strike": 725,
+   "tipo": "CALL",
+   "valores": {
+    "spyPrecioDecision": 724.28,
+    "ema9": 718.89,
+    "ema21": 712.28,
+    "vwap": 724.21,
+    "rsi": 69.0,
+    "bbWidthPct": 7.7349,
+    "delta": 0.4822,
+    "velaEstado": "en_formacion",
+    "scoreScript": 3,
+    "checklistScript": [
+     true,
+     true,
+     false,
+     true,
+     false
+    ],
+    "regAtr": 4.858,
+    "regAtrDiario": 13.5947,
+    "regGap": 2.5392,
+    "regRangoAp": 0.829,
+    "regCruces": 1,
+    "regEfic": 1.0
+   },
+   "score": 3,
+   "detalle": [
+    true,
+    true,
+    false,
+    true,
+    false
+   ],
+   "en_formacion": true,
+   "minutos_en_vela": 14
+  },
+  {
+   "fecha": "2026-11-23",
+   "hora": "11:30:00",
+   "instante": "2026-11-23T11:30:00-05:00",
+   "strike": 725,
+   "tipo": "CALL",
+   "valores": {
+    "spyPrecioDecision": 724.07,
+    "ema9": 718.85,
+    "ema21": 712.26,
+    "vwap": 724.21,
+    "rsi": 68.6,
+    "bbWidthPct": 7.7275,
+    "delta": 0.477,
+    "velaEstado": "cerrada",
+    "scoreScript": 2,
+    "checklistScript": [
+     false,
+     true,
+     false,
+     true,
+     false
+    ],
+    "regAtr": 4.858,
+    "regAtrDiario": 13.5947,
+    "regGap": 2.5392,
+    "regRangoAp": 0.829,
+    "regCruces": 2,
+    "regEfic": 1.0
+   },
+   "score": 2,
+   "detalle": [
+    false,
+    true,
+    false,
+    true,
+    false
+   ],
+   "en_formacion": false,
+   "minutos_en_vela": 15
+  },
+  {
+   "fecha": "2026-11-23",
+   "hora": "12:15:00",
+   "instante": "2026-11-23T12:15:00-05:00",
+   "strike": 724,
+   "tipo": "CALL",
+   "valores": {
+    "spyPrecioDecision": 723.96,
+    "ema9": 720.84,
+    "ema21": 714.88,
+    "vwap": 723.7,
+    "rsi": 65.53,
+    "bbWidthPct": 8.0774,
+    "delta": 0.499,
+    "velaEstado": "cerrada",
+    "scoreScript": 2,
+    "checklistScript": [
+     true,
+     true,
+     false,
+     false,
+     false
+    ],
+    "regAtr": 4.6307,
+    "regAtrDiario": 13.5947,
+    "regGap": 2.5392,
+    "regRangoAp": 0.829,
+    "regCruces": 3,
+    "regEfic": 0.0509
+   },
+   "score": 2,
+   "detalle": [
+    true,
+    true,
+    false,
+    false,
+    false
+   ],
+   "en_formacion": false,
+   "minutos_en_vela": 15
+  },
+  {
+   "fecha": "2026-11-23",
+   "hora": "15:45:00",
+   "instante": "2026-11-23T15:45:00-05:00",
+   "strike": 725,
+   "tipo": "CALL",
+   "valores": {
+    "spyPrecioDecision": 724.36,
+    "ema9": 723.25,
+    "ema21": 720.9,
+    "vwap": 723.18,
+    "rsi": 61.01,
+    "bbWidthPct": 0.6871,
+    "delta": 0.4749,
+    "velaEstado": "cerrada",
+    "scoreScript": 3,
+    "checklistScript": [
+     true,
+     true,
+     true,
+     false,
+     false
+    ],
+    "regAtr": 3.063,
+    "regAtrDiario": 13.5947,
+    "regGap": 2.5392,
+    "regRangoAp": 0.829,
+    "regCruces": 7,
+    "regEfic": 0.8986
+   },
+   "score": 3,
+   "detalle": [
+    true,
+    true,
+    true,
+    false,
+    false
+   ],
+   "en_formacion": false,
+   "minutos_en_vela": 15
+  },
+  {
+   "fecha": "2026-11-23",
+   "hora": "08:00:00",
+   "instante": "2026-11-23T08:00:00-05:00",
+   "motivo": "fuera_de_sesion"
+  },
+  {
+   "fecha": "2026-11-23",
+   "hora": "16:30:00",
+   "instante": "2026-11-23T16:30:00-05:00",
+   "strike": 723,
+   "tipo": "CALL",
+   "valores": {
+    "spyPrecioDecision": 722.39,
+    "ema9": 723.08,
+    "ema21": 721.03,
+    "vwap": 723.17,
+    "rsi": 55.8,
+    "bbWidthPct": 0.6701,
+    "delta": 0.4762,
+    "velaEstado": "cerrada",
+    "scoreScript": 2,
+    "checklistScript": [
+     false,
+     true,
+     true,
+     false,
+     false
+    ],
+    "regAtr": 3.0742,
+    "regAtrDiario": 13.5947,
+    "regGap": 2.5392,
+    "regRangoAp": 0.829,
+    "regCruces": 8,
+    "regEfic": 0.0312
+   },
+   "score": 2,
+   "detalle": [
+    false,
+    true,
+    true,
+    false,
+    false
+   ],
+   "en_formacion": false,
+   "minutos_en_vela": 15
+  },
+  {
+   "fecha": "2026-11-24",
+   "hora": "09:31:00",
+   "instante": "2026-11-24T09:31:00-05:00",
+   "strike": 715,
+   "tipo": "CALL",
+   "valores": {
+    "spyPrecioDecision": 714.64,
+    "ema9": 721.39,
+    "ema21": 720.45,
+    "vwap": 714.7,
+    "rsi": 40.98,
+    "bbWidthPct": 1.1826,
+    "delta": 0.4875,
+    "velaEstado": "en_formacion",
+    "scoreScript": 2,
+    "checklistScript": [
+     false,
+     true,
+     false,
+     false,
+     true
+    ],
+    "regAtr": 3.4604,
+    "regAtrDiario": 15.3501,
+    "regGap": 0.4651,
+    "regRangoAp": null,
+    "regCruces": 0,
+    "regEfic": null
+   },
+   "score": 2,
+   "detalle": [
+    false,
+    true,
+    false,
+    false,
+    true
+   ],
+   "en_formacion": true,
+   "minutos_en_vela": 1
+  },
+  {
+   "fecha": "2026-11-24",
+   "hora": "10:15:00",
+   "instante": "2026-11-24T10:15:00-05:00",
+   "strike": 720,
+   "tipo": "CALL",
+   "valores": {
+    "spyPrecioDecision": 719.58,
+    "ema9": 721.14,
+    "ema21": 720.54,
+    "vwap": 716.21,
+    "rsi": 49.68,
+    "bbWidthPct": 0.9822,
+    "delta": 0.4859,
+    "velaEstado": "cerrada",
+    "scoreScript": 4,
+    "checklistScript": [
+     true,
+     true,
+     false,
+     true,
+     true
+    ],
+    "regAtr": 3.5823,
+    "regAtrDiario": 15.3501,
+    "regGap": 0.4651,
+    "regRangoAp": 0.5342,
+    "regCruces": 0,
+    "regEfic": null
+   },
+   "score": 4,
+   "detalle": [
+    true,
+    true,
+    false,
+    true,
+    true
+   ],
+   "en_formacion": false,
+   "minutos_en_vela": 15
+  },
+  {
+   "fecha": "2026-11-24",
+   "hora": "10:15:01",
+   "instante": "2026-11-24T10:15:01-05:00",
+   "strike": 720,
+   "tipo": "CALL",
+   "valores": {
+    "spyPrecioDecision": 719.58,
+    "ema9": 721.14,
+    "ema21": 720.54,
+    "vwap": 716.21,
+    "rsi": 49.68,
+    "bbWidthPct": 0.9822,
+    "delta": 0.4859,
+    "velaEstado": "cerrada",
+    "scoreScript": 4,
+    "checklistScript": [
+     true,
+     true,
+     false,
+     true,
+     true
+    ],
+    "regAtr": 3.5823,
+    "regAtrDiario": 15.3501,
+    "regGap": 0.4651,
+    "regRangoAp": 0.5342,
+    "regCruces": 0,
+    "regEfic": null
+   },
+   "score": 4,
+   "detalle": [
+    true,
+    true,
+    false,
+    true,
+    true
+   ],
+   "en_formacion": false,
+   "minutos_en_vela": 15
+  },
+  {
+   "fecha": "2026-11-24",
+   "hora": "10:45:00",
+   "instante": "2026-11-24T10:45:00-05:00",
+   "strike": 714,
+   "tipo": "CALL",
+   "valores": {
+    "spyPrecioDecision": 713.5,
+    "ema9": 718.59,
+    "ema21": 719.42,
+    "vwap": 716.83,
+    "rsi": 39.18,
+    "bbWidthPct": 1.6395,
+    "delta": 0.4842,
+    "velaEstado": "cerrada",
+    "scoreScript": 4,
+    "checklistScript": [
+     true,
+     true,
+     false,
+     true,
+     true
+    ],
+    "regAtr": 3.8023,
+    "regAtrDiario": 15.3501,
+    "regGap": 0.4651,
+    "regRangoAp": 0.5342,
+    "regCruces": 1,
+    "regEfic": 0.4839
+   },
+   "score": 4,
+   "detalle": [
+    true,
+    true,
+    false,
+    true,
+    true
+   ],
+   "en_formacion": false,
+   "minutos_en_vela": 15
+  },
+  {
+   "fecha": "2026-11-24",
+   "hora": "10:47:12",
+   "instante": "2026-11-24T10:47:12-05:00",
+   "strike": 715,
+   "tipo": "CALL",
+   "valores": {
+    "spyPrecioDecision": 714.61,
+    "ema9": 717.8,
+    "ema21": 718.98,
+    "vwap": 716.78,
+    "rsi": 41.74,
+    "bbWidthPct": 1.8196,
+    "delta": 0.4873,
+    "velaEstado": "en_formacion",
+    "scoreScript": 4,
+    "checklistScript": [
+     true,
+     true,
+     false,
+     true,
+     true
+    ],
+    "regAtr": 3.6893,
+    "regAtrDiario": 15.3501,
+    "regGap": 0.4651,
+    "regRangoAp": 0.5342,
+    "regCruces": 1,
+    "regEfic": 0.698
+   },
+   "score": 4,
+   "detalle": [
+    true,
+    true,
+    false,
+    true,
+    true
+   ],
+   "en_formacion": true,
+   "minutos_en_vela": 2
+  },
+  {
+   "fecha": "2026-11-24",
+   "hora": "10:53:00",
+   "instante": "2026-11-24T10:53:00-05:00",
+   "strike": 716,
+   "tipo": "CALL",
+   "valores": {
+    "spyPrecioDecision": 715.22,
+    "ema9": 717.92,
+    "ema21": 719.04,
+    "vwap": 716.73,
+    "rsi": 43.07,
+    "bbWidthPct": 1.788,
+    "delta": 0.4747,
+    "velaEstado": "en_formacion",
+    "scoreScript": 4,
+    "checklistScript": [
+     true,
+     true,
+     false,
+     true,
+     true
+    ],
+    "regAtr": 3.6943,
+    "regAtrDiario": 15.3501,
+    "regGap": 0.4651,
+    "regRangoAp": 0.5342,
+    "regCruces": 1,
+    "regEfic": 0.5678
+   },
+   "score": 4,
+   "detalle": [
+    true,
+    true,
+    false,
+    true,
+    true
+   ],
+   "en_formacion": true,
+   "minutos_en_vela": 8
+  },
+  {
+   "fecha": "2026-11-24",
+   "hora": "11:31:00",
+   "instante": "2026-11-24T11:31:00-05:00",
+   "strike": 714,
+   "tipo": "CALL",
+   "valores": {
+    "spyPrecioDecision": 714.14,
+    "ema9": 715.99,
+    "ema21": 717.76,
+    "vwap": 715.19,
+    "rsi": 41.78,
+    "bbWidthPct": 2.2238,
+    "delta": 0.5048,
+    "velaEstado": "en_formacion",
+    "scoreScript": 4,
+    "checklistScript": [
+     true,
+     true,
+     false,
+     true,
+     true
+    ],
+    "regAtr": 3.4971,
+    "regAtrDiario": 15.3501,
+    "regGap": 0.4651,
+    "regRangoAp": 0.5342,
+    "regCruces": 1,
+    "regEfic": 0.1684
+   },
+   "score": 4,
+   "detalle": [
+    true,
+    true,
+    false,
+    true,
+    true
+   ],
+   "en_formacion": true,
+   "minutos_en_vela": 1
+  },
+  {
+   "fecha": "2026-11-24",
+   "hora": "13:00:00",
+   "instante": "2026-11-24T13:00:00-05:00",
+   "strike": 720,
+   "tipo": "CALL",
+   "valores": {
+    "spyPrecioDecision": 719.33,
+    "ema9": 717.78,
+    "ema21": 718.01,
+    "vwap": 714.92,
+    "rsi": 53.35,
+    "bbWidthPct": 2.0428,
+    "delta": 0.4758,
+    "velaEstado": "cerrada",
+    "scoreScript": 3,
+    "checklistScript": [
+     false,
+     true,
+     true,
+     false,
+     true
+    ],
+    "regAtr": 3.3291,
+    "regAtrDiario": 15.3501,
+    "regGap": 0.4651,
+    "regRangoAp": 0.5342,
+    "regCruces": 4,
+    "regEfic": 0.7918
+   },
+   "score": 3,
+   "detalle": [
+    false,
+    true,
+    true,
+    false,
+    true
+   ],
+   "en_formacion": false,
+   "minutos_en_vela": 15
+  },
+  {
+   "fecha": "2026-11-24",
+   "hora": "16:00:00",
+   "instante": "2026-11-24T16:00:00-05:00",
+   "strike": 719,
+   "tipo": "CALL",
+   "valores": {
+    "spyPrecioDecision": 718.79,
+    "ema9": 717.45,
+    "ema21": 717.68,
+    "vwap": 715.87,
+    "rsi": 53.27,
+    "bbWidthPct": 1.0031,
+    "delta": 0.4898,
+    "velaEstado": "cerrada",
+    "scoreScript": 3,
+    "checklistScript": [
+     false,
+     true,
+     true,
+     false,
+     true
+    ],
+    "regAtr": 2.4625,
+    "regAtrDiario": 15.3501,
+    "regGap": 0.4651,
+    "regRangoAp": 0.5342,
+    "regCruces": 4,
+    "regEfic": 0.5256
+   },
+   "score": 3,
+   "detalle": [
+    false,
+    true,
+    true,
+    false,
+    true
+   ],
+   "en_formacion": false,
+   "minutos_en_vela": 15
+  },
+  {
+   "fecha": "2026-11-25",
+   "hora": "09:45:00",
+   "instante": "2026-11-25T09:45:00-05:00",
+   "strike": 697,
+   "tipo": "CALL",
+   "valores": {
+    "spyPrecioDecision": 696.27,
+    "ema9": 713.21,
+    "ema21": 715.73,
+    "vwap": 700.67,
+    "rsi": 22.6,
+    "bbWidthPct": 2.7233,
+    "delta": 0.4778,
+    "velaEstado": "cerrada",
+    "scoreScript": 1,
+    "checklistScript": [
+     true,
+     false,
+     false,
+     false,
+     false
+    ],
+    "regAtr": 3.9145,
+    "regAtrDiario": 14.9787,
+    "regGap": 1.0401,
+    "regRangoAp": null,
+    "regCruces": 0,
+    "regEfic": null
+   },
+   "score": 1,
+   "detalle": [
+    true,
+    false,
+    false,
+    false,
+    false
+   ],
+   "en_formacion": false,
+   "minutos_en_vela": 15
+  },
+  {
+   "fecha": "2026-11-25",
+   "hora": "10:00:00",
+   "instante": "2026-11-25T10:00:00-05:00",
+   "strike": 704,
+   "tipo": "CALL",
+   "valores": {
+    "spyPrecioDecision": 703.53,
+    "ema9": 711.28,
+    "ema21": 714.62,
+    "vwap": 700.26,
+    "rsi": 35.5,
+    "bbWidthPct": 3.1411,
+    "delta": 0.4868,
+    "velaEstado": "cerrada",
+    "scoreScript": 2,
+    "checklistScript": [
+     false,
+     true,
+     false,
+     true,
+     false
+    ],
+    "regAtr": 4.2306,
+    "regAtrDiario": 14.9787,
+    "regGap": 1.0401,
+    "regRangoAp": null,
+    "regCruces": 1,
+    "regEfic": null
+   },
+   "score": 2,
+   "detalle": [
+    false,
+    true,
+    false,
+    true,
+    false
+   ],
+   "en_formacion": false,
+   "minutos_en_vela": 15
+  },
+  {
+   "fecha": "2026-11-25",
+   "hora": "10:00:01",
+   "instante": "2026-11-25T10:00:01-05:00",
+   "strike": 704,
+   "tipo": "CALL",
+   "valores": {
+    "spyPrecioDecision": 703.53,
+    "ema9": 711.28,
+    "ema21": 714.62,
+    "vwap": 700.26,
+    "rsi": 35.5,
+    "bbWidthPct": 3.1411,
+    "delta": 0.4868,
+    "velaEstado": "cerrada",
+    "scoreScript": 2,
+    "checklistScript": [
+     false,
+     true,
+     false,
+     true,
+     false
+    ],
+    "regAtr": 4.2306,
+    "regAtrDiario": 14.9787,
+    "regGap": 1.0401,
+    "regRangoAp": null,
+    "regCruces": 1,
+    "regEfic": null
+   },
+   "score": 2,
+   "detalle": [
+    false,
+    true,
+    false,
+    true,
+    false
+   ],
+   "en_formacion": false,
+   "minutos_en_vela": 15
+  },
+  {
+   "fecha": "2026-11-25",
+   "hora": "10:20:00",
+   "instante": "2026-11-25T10:20:00-05:00",
+   "strike": 700,
+   "tipo": "CALL",
+   "valores": {
+    "spyPrecioDecision": 699.12,
+    "ema9": 707.43,
+    "ema21": 712.2,
+    "vwap": 701.1,
+    "rsi": 31.83,
+    "bbWidthPct": 4.057,
+    "delta": 0.4744,
+    "velaEstado": "en_formacion",
+    "scoreScript": 2,
+    "checklistScript": [
+     true,
+     false,
+     false,
+     true,
+     false
+    ],
+    "regAtr": 4.1217,
+    "regAtrDiario": 14.9787,
+    "regGap": 1.0401,
+    "regRangoAp": 0.5568,
+    "regCruces": 2,
+    "regEfic": null
+   },
+   "score": 2,
+   "detalle": [
+    true,
+    false,
+    false,
+    true,
+    false
+   ],
+   "en_formacion": true,
+   "minutos_en_vela": 5
+  },
+  {
+   "fecha": "2026-11-25",
+   "hora": "10:30:00",
+   "instante": "2026-11-25T10:30:00-05:00",
+   "strike": 699,
+   "tipo": "CALL",
+   "valores": {
+    "spyPrecioDecision": 698.61,
+    "ema9": 707.33,
+    "ema21": 712.16,
+    "vwap": 699.46,
+    "rsi": 31.44,
+    "bbWidthPct": 4.0877,
+    "delta": 0.4889,
+    "velaEstado": "cerrada",
+    "scoreScript": 2,
+    "checklistScript": [
+     true,
+     false,
+     false,
+     true,
+     false
+    ],
+    "regAtr": 4.2067,
+    "regAtrDiario": 14.9787,
+    "regGap": 1.0401,
+    "regRangoAp": 0.5568,
+    "regCruces": 2,
+    "regEfic": null
+   },
+   "score": 2,
+   "detalle": [
+    true,
+    false,
+    false,
+    true,
+    false
+   ],
+   "en_formacion": false,
+   "minutos_en_vela": 15
+  },
+  {
+   "fecha": "2026-11-25",
+   "hora": "10:41:00",
+   "instante": "2026-11-25T10:41:00-05:00",
+   "strike": 700,
+   "tipo": "CALL",
+   "valores": {
+    "spyPrecioDecision": 699.39,
+    "ema9": 705.74,
+    "ema21": 711.0,
+    "vwap": 699.5,
+    "rsi": 32.78,
+    "bbWidthPct": 4.4516,
+    "delta": 0.4829,
+    "velaEstado": "en_formacion",
+    "scoreScript": 2,
+    "checklistScript": [
+     true,
+     false,
+     false,
+     true,
+     false
+    ],
+    "regAtr": 4.2362,
+    "regAtrDiario": 14.9787,
+    "regGap": 1.0401,
+    "regRangoAp": 0.5568,
+    "regCruces": 2,
+    "regEfic": 0.2406
+   },
+   "score": 2,
+   "detalle": [
+    true,
+    false,
+    false,
+    true,
+    false
+   ],
+   "en_formacion": true,
+   "minutos_en_vela": 11
+  },
+  {
+   "fecha": "2026-11-25",
+   "hora": "11:15:00",
+   "instante": "2026-11-25T11:15:00-05:00",
+   "strike": 699,
+   "tipo": "CALL",
+   "valores": {
+    "spyPrecioDecision": 699.06,
+    "ema9": 703.29,
+    "ema21": 708.9,
+    "vwap": 699.22,
+    "rsi": 32.22,
+    "bbWidthPct": 4.9257,
+    "delta": 0.5018,
+    "velaEstado": "cerrada",
+    "scoreScript": 2,
+    "checklistScript": [
+     true,
+     false,
+     false,
+     true,
+     false
+    ],
+    "regAtr": 4.0271,
+    "regAtrDiario": 14.9787,
+    "regGap": 1.0401,
+    "regRangoAp": 0.5568,
+    "regCruces": 2,
+    "regEfic": 0.7892
+   },
+   "score": 2,
+   "detalle": [
+    true,
+    false,
+    false,
+    true,
+    false
+   ],
+   "en_formacion": false,
+   "minutos_en_vela": 15
+  },
+  {
+   "fecha": "2026-11-25",
+   "hora": "11:59:59",
+   "instante": "2026-11-25T11:59:59-05:00",
+   "strike": 702,
+   "tipo": "CALL",
+   "valores": {
+    "spyPrecioDecision": 701.33,
+    "ema9": 701.62,
+    "ema21": 706.64,
+    "vwap": 699.39,
+    "rsi": 38.56,
+    "bbWidthPct": 5.0817,
+    "delta": 0.4795,
+    "velaEstado": "en_formacion",
+    "scoreScript": 1,
+    "checklistScript": [
+     false,
+     true,
+     false,
+     false,
+     false
+    ],
+    "regAtr": 3.9132,
+    "regAtrDiario": 14.9787,
+    "regGap": 1.0401,
+    "regRangoAp": 0.5568,
+    "regCruces": 5,
+    "regEfic": 0.418
+   },
+   "score": 1,
+   "detalle": [
+    false,
+    true,
+    false,
+    false,
+    false
+   ],
+   "en_formacion": true,
+   "minutos_en_vela": 14
+  },
+  {
+   "fecha": "2026-11-25",
+   "hora": "15:59:00",
+   "instante": "2026-11-25T15:59:00-05:00",
+   "strike": 718,
+   "tipo": "CALL",
+   "valores": {
+    "spyPrecioDecision": 717.27,
+    "ema9": 715.32,
+    "ema21": 713.15,
+    "vwap": 707.7,
+    "rsi": 60.77,
+    "bbWidthPct": 3.6382,
+    "delta": 0.4722,
+    "velaEstado": "en_formacion",
+    "scoreScript": 2,
+    "checklistScript": [
+     true,
+     true,
+     false,
+     false,
+     false
+    ],
+    "regAtr": 3.1552,
+    "regAtrDiario": 14.9787,
+    "regGap": 1.0401,
+    "regRangoAp": 0.5568,
+    "regCruces": 5,
+    "regEfic": 0.5219
+   },
+   "score": 2,
+   "detalle": [
+    true,
+    true,
+    false,
+    false,
+    false
+   ],
+   "en_formacion": true,
+   "minutos_en_vela": 14
+  },
+  {
+   "fecha": "2026-11-20",
+   "hora": "10:30:00",
+   "instante": "2026-11-20T10:30:00-05:00",
+   "motivo": "poco_historico"
+  },
+  {
+   "fecha": "2026-11-12",
+   "hora": "10:31:00",
+   "instante": "2026-11-12T10:31:00-05:00",
+   "motivo": "poco_historico"
+  },
+  {
+   "fecha": "2026-11-26",
+   "hora": "10:30:00",
+   "instante": "2026-11-26T10:30:00-05:00",
+   "motivo": "sin_velas"
+  }
+ ]
+}
