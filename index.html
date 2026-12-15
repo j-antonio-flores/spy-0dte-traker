@@ -190,6 +190,21 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:16px; h
 .alert-forzado { display:none; position:fixed; top:0; left:0; right:0; z-index:300; background:var(--red); color:#fff; text-align:center; padding:10px; font-size:13px; font-family:var(--mono); font-weight:500; letter-spacing:.03em; animation:pulse 1s infinite; }
 @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.85} }
 
+/* Avisos que no bloquean (C10), secciones plegables del modal de edición, campos de solo lectura */
+.avisos { background:rgba(240,184,64,.07); border:1px solid rgba(240,184,64,.3); border-radius:var(--r2); padding:10px 12px; font-size:12px; color:var(--amber); line-height:1.6; }
+.avisos > div + div { margin-top:4px; }
+details.seccion > summary { cursor:pointer; font-size:10.5px; color:var(--muted); font-family:var(--mono); letter-spacing:.03em; margin:16px 0 12px; padding-bottom:6px; border-bottom:1px solid var(--border); list-style:none; }
+details.seccion > summary::-webkit-details-marker { display:none; }
+details.seccion > summary::before { content:'▸ '; }
+details.seccion[open] > summary::before { content:'▾ '; }
+input[readonly] { color:var(--muted); cursor:default; }
+/* Contexto calculado desde el precio: barra de precios, línea de estado y campos rellenados por la app */
+.precios-bar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:11.5px; color:var(--muted); margin:12px 0 0; }
+.ctx-calculo { font-size:11.5px; color:var(--muted); line-height:1.5; margin-top:4px; }
+.ctx-calculo.ok { color:var(--green); }
+input.form-control.calculado { color:var(--accent); border-color:rgba(200,240,96,.28); }
+.topbar-right { flex-wrap:wrap; justify-content:flex-end; }
+
 @media (max-width:768px) { .sidebar{display:none;} .g4{grid-template-columns:1fr 1fr;} .g3{grid-template-columns:1fr;} }
 </style>
 </head>
@@ -254,7 +269,8 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:16px; h
         <span id="sync-indicator" style="font-size:11px;font-family:var(--mono);color:var(--muted);margin-right:4px">◌ local</span>
         <button class="btn" id="btn-estrategia" onclick="openEstrategia()" title="Reglas de la estrategia e historial de cambios">📘 Estrategia <span id="est-btn-ver" class="badge badge-accent" style="margin-left:4px">v1</span></button>
         <button class="btn" onclick="openGHConfig()" title="Configurar GitHub Storage">⚙ GitHub</button>
-        <button class="btn" onclick="exportData()">↓ Exportar CSV</button>
+        <button class="btn" onclick="exportData()" title="CSV de siempre, 32 columnas">↓ Exportar CSV</button>
+        <button class="btn" onclick="exportCompleto()" title="JSON con todos los campos de todos los registros (para el modelo)">⇓ JSON completo</button>
         <button class="btn btn-accent" onclick="navigate('nueva')">+ Nuevo Trade</button>
       </div>
     </div>
@@ -342,26 +358,33 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:16px; h
           <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
             <input type="file" id="tos-file-input" accept=".csv" style="display:none" onchange="handleTosFile(this.files[0])">
             <button class="btn btn-accent" onclick="document.getElementById('tos-file-input').click()">📄 Importar CSV de TOS (Account Statement)</button>
-            <span style="font-size:11.5px;color:var(--muted)">Lee el archivo de "Account Statement" exportado de TOS y prellena el formulario. RSI / BB Width / Score / Delta se completan a mano con el Data Window de TradingView.</span>
+            <span style="font-size:11.5px;color:var(--muted)">Lee el archivo de "Account Statement" exportado de TOS y prellena el formulario. El contexto del Data Window de TradingView (EMA, VWAP, RSI, BB Width…) y el delta se completan a mano.</span>
           </div>
           <div id="tos-import-status" style="margin-top:10px"></div>
         </div>
         <div class="grid g2" style="align-items:flex-start">
           <div class="card">
             <div class="card-title">Datos del trade SPY 0DTE</div>
-            <div class="form-row g2">
+            <div class="form-row g3">
               <div>
                 <label class="form-label">Ticker</label>
                 <input class="form-control" id="f-ticker" placeholder="SPY" maxlength="6" style="text-transform:uppercase" value="SPY">
               </div>
               <div>
                 <label class="form-label">Tipo</label>
-                <select class="form-control" id="f-tipo">
+                <select class="form-control" id="f-tipo" onchange="actualizarFormulario()">
                   <option>CALL</option><option>PUT</option>
                 </select>
               </div>
+              <div>
+                <label class="form-label" title="Compra = posición larga (la estrategia). Venta = posición corta: la prima baja a tu favor y el stop queda por encima de la entrada.">Posición</label>
+                <select class="form-control" id="f-direccion" onchange="cambiarDireccion()">
+                  <option value="largo">Compra (largo)</option>
+                  <option value="corto">Venta (corto)</option>
+                </select>
+              </div>
             </div>
-            <div class="form-row g2">
+            <div class="form-row g3">
               <div>
                 <label class="form-label">Fecha entrada</label>
                 <input class="form-control" id="f-fecha" type="date">
@@ -369,6 +392,14 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:16px; h
               <div>
                 <label class="form-label">Hora entrada (HH:MM ET)</label>
                 <input class="form-control" id="f-hora" type="time" placeholder="09:50">
+              </div>
+              <div>
+                <label class="form-label" title="Cómo se capturó este registro. Se propone según la hora actual y puedes cambiarlo.">Origen del registro</label>
+                <select class="form-control" id="f-origen">
+                  <option value="en_vivo">En vivo (al decidir u operar)</option>
+                  <option value="retroactivo">Retroactivo (horas o días después)</option>
+                  <option value="tos">Importado del estado de cuenta de TOS</option>
+                </select>
               </div>
             </div>
             <div class="form-row g2">
@@ -383,7 +414,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:16px; h
             </div>
             <div class="form-row g2">
               <div>
-                <label class="form-label">Prima entrada ($0.90–$1.79 SPY)</label>
+                <label class="form-label">Prima entrada ($0.90–$1.79 SPY) <span id="f-prima-nota" style="color:var(--amber)"></span></label>
                 <input class="form-control" id="f-prima" type="number" placeholder="1.45" step="0.05" oninput="calcOCOInline()">
               </div>
               <div>
@@ -397,42 +428,28 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:16px; h
                 <input class="form-control" id="f-prima-ref" type="number" placeholder="1.60" step="0.01">
               </div>
             </div>
-            <div class="form-row g3" style="align-items:end">
-              <div>
-                <label class="form-label">RSI 14 (35–70)</label>
-                <input class="form-control" id="f-rsi" type="number" placeholder="58" step="0.1" min="0" max="100">
-              </div>
-              <div>
-                <label class="form-label">BB Width % (SPY &lt;3.5%)</label>
-                <input class="form-control" id="f-iv" type="number" placeholder="2.4" step="0.1">
-              </div>
-              <div>
-                <label class="form-label">Score (0–5) — auto</label>
-                <select class="form-control" id="f-score">
-                  <option>5 — Entrada válida</option>
-                  <option>4 — Posible entrada</option>
-                  <option>3 — Esperar</option>
-                  <option>2 — No operar</option>
-                  <option>1 — No operar</option>
-                  <option>0 — No operar</option>
-                </select>
-              </div>
-            </div>
-            <div id="f-regimen-block"></div>
+            <!-- C2/C11: contexto al decidir, en el orden del Data Window. Lo pinta contextoHtml('f-ctx-'). -->
+            <div id="f-contexto-block"></div>
             <div>
               <label class="form-label">Notas / setup SPY 0DTE</label>
               <textarea class="form-control" id="f-notas" rows="3" placeholder="Ej. EMA9>21 en 15min, precio sobre VWAP, RSI 58, BB Width 2.1% bajando, entrada 10:05am..."></textarea>
             </div>
-            <div style="margin-top:10px;display:flex;align-items:center;gap:8px">
+            <div id="f-prueba-fila" style="margin-top:10px;display:flex;align-items:center;gap:8px">
               <input type="checkbox" id="f-prueba" style="width:16px;height:16px;cursor:pointer">
               <label for="f-prueba" style="font-size:12px;color:var(--muted);cursor:pointer">Es trade de prueba (no cuenta para métricas de la estrategia)</label>
+            </div>
+            <div id="f-prueba-motivo-fila" class="form-row" style="display:none;margin-top:8px">
+              <div>
+                <label class="form-label">Por qué es prueba (opcional; la marca queda fechada)</label>
+                <input class="form-control" id="f-prueba-motivo" maxlength="200" placeholder="Ej. entrada fuera de reglas para comprobar el patrón">
+              </div>
             </div>
             <div id="f-oco-preview" style="margin-top:14px"></div>
           </div>
 
           <div style="display:flex;flex-direction:column;gap:14px">
             <div class="card">
-              <div class="card-title">Resultado del trade</div>
+              <div class="card-title">Decisión y resultado</div>
               <div class="form-row">
                 <div>
                   <label class="form-label">Estado</label>
@@ -442,11 +459,40 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:16px; h
                     <option value="perdida">Cerrado — Pérdida (SL)</option>
                     <option value="manual">Cerrado — Manual</option>
                     <option value="forzado">Cerrado — Cierre forzado 3:45</option>
+                    <option value="no_tomada">Señal no tomada (no se operó)</option>
                   </select>
                 </div>
               </div>
+              <!-- C1: decisión no tomada. Solo lo que se vio al decidir; nunca el resultado hipotético. -->
+              <div id="f-no-tomada-fields" style="display:none">
+                <div class="form-row">
+                  <div>
+                    <label class="form-label">Motivo por el que no se tomó</label>
+                    <select class="form-control" id="f-motivo-no-tomada" onchange="actualizarFormulario()"></select>
+                  </div>
+                </div>
+                <div id="f-motivo-otro-fila" class="form-row" style="display:none">
+                  <div>
+                    <label class="form-label">Describe el motivo</label>
+                    <input class="form-control" id="f-motivo-otro" maxlength="200" placeholder="Ej. esperaba el retroceso a VWAP y no llegó">
+                  </div>
+                </div>
+                <div style="font-size:11px;color:var(--muted);margin:-4px 0 10px;line-height:1.6">Registra solo lo que viste al decidir. No escribas cómo habría salido: esa etiqueta se calcula después con los precios de SPY.</div>
+              </div>
+              <!-- C3: precios de SPY. Sirven para calibrar las barreras y comprobar etiquetas. -->
+              <div id="f-spy-fields">
+                <div class="form-row g2" style="align-items:end">
+                  <div>
+                    <label class="form-label">Precio SPY al entrar</label>
+                    <input class="form-control" id="f-spy-entry" type="number" step="0.01" placeholder="612.45">
+                  </div>
+                  <div>
+                    <button class="btn" type="button" style="padding:8px 10px;font-size:11px" onclick="copiarPrecioDecision()" title="Copiar aquí el precio de SPY al decidir">＝ usar el de «SPY al decidir»</button>
+                  </div>
+                </div>
+              </div>
               <div id="cierre-fields" style="display:none">
-                <div class="form-row g2">
+                <div class="form-row g2" style="margin-bottom:6px">
                   <div>
                     <label class="form-label">Prima salida ($)</label>
                     <input class="form-control" id="f-prima-out" type="number" placeholder="0.63" step="0.05" oninput="calcResultado()">
@@ -456,49 +502,29 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:16px; h
                     <input class="form-control" id="f-hora-out" type="time">
                   </div>
                 </div>
+                <div id="f-prima-out-hint" style="font-size:11px;margin-bottom:10px"></div>
                 <div class="form-row g2">
                   <div>
-                    <label class="form-label">Precio SPY al salir (opcional)</label>
-                    <input class="form-control" id="f-spy-out" type="number" step="0.01" placeholder="745.80">
+                    <label class="form-label">Motivo de salida</label>
+                    <select class="form-control" id="f-motivo-salida"></select>
+                  </div>
+                  <div>
+                    <label class="form-label">Precio SPY al salir</label>
+                    <input class="form-control" id="f-spy-out" type="number" step="0.01" placeholder="611.10">
                   </div>
                 </div>
                 <div id="resultado-calc" style="margin-top:4px"></div>
               </div>
             </div>
 
-            <!-- CHECKLIST 0DTE -->
+            <!-- CHECKLIST 0DTE — lo pinta checklistHtml('f-chk-'); las 5 condiciones no cambian -->
             <div class="card">
               <div class="card-title">Checklist 0DTE</div>
-              <div id="quick-checks">
-                <div class="check-item">
-                  <div><div class="check-label">EMA 9 &gt; EMA 21 + precio sobre VWAP</div><div class="check-detail">Tendencia + sesgo VWAP confirmado (15 min)</div></div>
-                  <div class="toggle" onclick="toggleCheck(this);updateQuickScore()"></div>
-                </div>
-                <div class="check-item">
-                  <div><div class="check-label">RSI 35–70 (15 min)</div><div class="check-detail">Momentum intraday SPY sin extremos</div></div>
-                  <div class="toggle" onclick="toggleCheck(this);updateQuickScore()"></div>
-                </div>
-                <div class="check-item">
-                  <div><div class="check-label">BB Width &lt; 3.5% y sin expansión</div><div class="check-detail">IV SPY controlada (umbral calibrado)</div></div>
-                  <div class="toggle" onclick="toggleCheck(this);updateQuickScore()"></div>
-                </div>
-                <div class="check-item">
-                  <div><div class="check-label">Entrada antes 11:30 AM ET</div><div class="check-detail">Ventana válida SPY 0DTE</div></div>
-                  <div class="toggle" onclick="toggleCheck(this);updateQuickScore()"></div>
-                </div>
-                <div class="check-item">
-                  <div><div class="check-label">No es Lun / Mié / Vie con riesgo</div><div class="check-detail">Días de cautela SPY — evaluar reducir size</div></div>
-                  <div class="toggle" onclick="toggleCheck(this);updateQuickScore()"></div>
-                </div>
-              </div>
-              <div class="score-display">
-                <div class="score-dots" id="q-dots">
-                  <div class="score-dot"></div><div class="score-dot"></div>
-                  <div class="score-dot"></div><div class="score-dot"></div><div class="score-dot"></div>
-                </div>
-                <div class="score-text" id="q-score-text" style="color:var(--muted)">0/5 — Sin verificar</div>
-              </div>
+              <div id="f-chk-block"></div>
             </div>
+
+            <!-- C10: avisos que no bloquean el guardado -->
+            <div id="f-avisos"></div>
 
             <button class="btn btn-accent" id="btn-save-trade" style="width:100%;padding:12px" onclick="saveTrade()">Guardar trade →</button>
           </div>
@@ -519,6 +545,12 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:16px; h
               <option value="perdida">Pérdidas (SL)</option>
               <option value="forzado">Cierre forzado</option>
               <option value="manual">Manual</option>
+              <option value="no_tomada">No tomadas</option>
+            </select>
+            <select class="form-control" id="filter-decision" style="width:190px" onchange="renderHistorial()" title="Las señales no tomadas se registran para el modelo, pero no son trades">
+              <option value="">Tomadas y no tomadas</option>
+              <option value="tomada">Solo trades tomados</option>
+              <option value="no_tomada">Solo señales no tomadas</option>
             </select>
             <select class="form-control" id="filter-hora" style="width:160px" onchange="renderHistorial()">
               <option value="">Todas las horas</option>
@@ -529,7 +561,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:16px; h
             <select class="form-control" id="filter-mes" style="width:140px" onchange="renderHistorial()">
               <option value="">Todo el tiempo</option>
             </select>
-            <span style="margin-left:auto;font-size:11px;color:var(--muted);font-family:var(--mono)" id="hist-count">0 trades</span>
+            <span style="margin-left:auto;font-size:11px;color:var(--muted);font-family:var(--mono)" id="hist-count">0 registros</span>
           </div>
           <div class="table-wrap">
             <table>
@@ -934,6 +966,65 @@ const CIERRE_FORZADO = 15 * 60 + 45;
 const MARKET_CLOSE   = 16 * 60;
 
 /* ═══════════════════════════════════════════════════
+   FECHA Y HORA EN NUEVA YORK (C5)
+   La app registra todas las horas en ET. Toda fecha que genera (hoy, sellos creadoEn / editadoEn)
+   sale del reloj de Nueva York: antes today() usaba la fecha UTC, que de 20:00 a 24:00 ET
+   corresponde al día siguiente.
+═══════════════════════════════════════════════════ */
+const ZONA_HORARIA   = 'America/New_York';
+const ESQUEMA_ACTUAL = 2;   // versión del esquema de datos con la que se crea cada registro nuevo
+
+const pad2 = n => String(n).padStart(2, '0');
+const FMT_ET = new Intl.DateTimeFormat('en-US', { timeZone: ZONA_HORARIA, year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23' });
+
+// Fecha y hora de Nueva York (reloj de pared) de un instante; por defecto, ahora.
+function partesET(fecha = new Date()) {
+  const p = {};
+  FMT_ET.formatToParts(fecha).forEach(x => { p[x.type] = x.value; });
+  return { y:+p.year, m:+p.month, d:+p.day, h:(+p.hour) % 24, mi:+p.minute, s:+p.second };
+}
+function today() {                 // 'YYYY-MM-DD' en Nueva York
+  const p = partesET();
+  return `${p.y}-${pad2(p.m)}-${pad2(p.d)}`;
+}
+// Desfase de Nueva York respecto a UTC para un instante, en minutos (−240 en verano, −300 en invierno).
+function offsetETms(ms) {
+  const p = partesET(new Date(ms));
+  return Math.round((Date.UTC(p.y, p.m - 1, p.d, p.h, p.mi, p.s) - Math.floor(ms / 1000) * 1000) / 60000);
+}
+// 'YYYY-MM-DD' + 'HH:MM' leídos como hora de Nueva York → instante (ms UTC). NaN si fecha u hora no son válidas.
+function msDeHoraET(fecha, hora) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha || '') || !/^\d{1,2}:\d{2}$/.test(hora || '')) return NaN;
+  const [y, mo, d] = fecha.split('-').map(Number);
+  const [h, mi]   = hora.split(':').map(Number);
+  const provisional = Date.UTC(y, mo - 1, d, h, mi);
+  if (!Number.isFinite(provisional)) return NaN;
+  return provisional - offsetETms(provisional - offsetETms(provisional) * 60000) * 60000;
+}
+// Sello ISO 8601 con el desfase de Nueva York (ej. 2026-12-05T19:42:10-05:00), a partir de un instante.
+function isoET(ms) {
+  const p = partesET(new Date(ms));
+  const off = offsetETms(ms), sg = off < 0 ? '-' : '+', abs = Math.abs(off);
+  return `${p.y}-${pad2(p.m)}-${pad2(p.d)}T${pad2(p.h)}:${pad2(p.mi)}:${pad2(p.s)}${sg}${pad2(Math.floor(abs / 60))}:${pad2(abs % 60)}`;
+}
+function minutosDeHora(hora) {     // 'HH:MM' → minutos desde medianoche, o null
+  if (!/^\d{1,2}:\d{2}$/.test(hora || '')) return null;
+  const [h, m] = hora.split(':').map(Number);
+  return h * 60 + m;
+}
+function fmtIsoET(iso) {           // '2026-12-05T19:42:10-05:00' → '05/12/2026 19:42 ET'
+  if (!iso) return '—';
+  const [f, h] = String(iso).split('T');
+  return `${fmtDate(f)} ${(h || '').slice(0, 5)} ET`;
+}
+// Origen que se propone para un registro: en_vivo si se captura a menos de 30 minutos de la entrada.
+const UMBRAL_EN_VIVO_MIN = 30;
+function proponerOrigen(fecha, hora) {
+  const ms = msDeHoraET(fecha, hora);
+  return Number.isFinite(ms) && Math.abs(Date.now() - ms) < UMBRAL_EN_VIVO_MIN * 60000 ? 'en_vivo' : 'retroactivo';
+}
+
+/* ═══════════════════════════════════════════════════
    GITHUB STORAGE — trades.json en el repositorio
 ═══════════════════════════════════════════════════ */
 const GH_CONFIG_KEY = 'spy_tracker_gh_config';
@@ -968,10 +1059,107 @@ function setSyncStatus(state) {
     ok:      { text: '✓ GitHub',          color: 'var(--green)' },
     error:   { text: '✗ sync error',      color: 'var(--red)'   },
     local:   { text: '◌ solo local',      color: 'var(--muted)' },
+    conflicto:{ text: '⚠ GitHub con menos datos', color: 'var(--amber)' },
   };
   const s = map[state] || map.idle;
   el.textContent = s.text;
   el.style.color  = s.color;
+}
+
+/* ── UTF-8 ↔ base64 (C12) ──
+   GitHub exige el archivo en base64 y trades.json es UTF-8. La conversión es explícita con
+   TextEncoder/TextDecoder en ambos sentidos. Al decodificar se usa fatal:true: si el contenido no es
+   UTF-8 válido se lanza un error en vez de aceptar caracteres de reemplazo, que al volver a guardar
+   dañarían el texto de forma irreversible.
+   Ojo: un texto que ya viene dañado (p. ej. "automÃ¡tico") NO se repara aquí ni se daña más: el ciclo
+   guardar/cargar devuelve exactamente lo que recibió. La reparación de las notas viejas se hace con
+   el script de migración, no al cargar. */
+function ghCodificar(texto) {
+  const bytes = new TextEncoder().encode(texto);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+function ghDecodificar(b64) {
+  const bin   = atob(String(b64).replace(/\s+/g, ''));   // GitHub parte el base64 en líneas
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+}
+
+/* ── Protección al cargar desde GitHub (C9) ──
+   Antes, cada carga reemplazaba el array local sin preguntar. Si GitHub tenía una versión vieja
+   (menos registros), los datos de este navegador desaparecían y el siguiente guardado los borraba
+   también de GitHub. Ahora, antes de reemplazar:
+   1. se comparan el número de registros y la fecha del registro más reciente de cada lado;
+   2. si GitHub tiene menos registros o es más antiguo, se avisa y se pide confirmar (Aceptar = usar
+      la versión de GitHub, Cancelar = conservar los datos de este navegador, sin tocar nada);
+   3. antes de cada reemplazo se guarda una copia local con fecha (localStorage, las 5 más recientes).
+   Las copias se consultan desde la consola: listarBackupsLocales() y restaurarBackupLocal(clave). */
+const BACKUP_LOCAL_PREFIJO = 'ot_0dte_backup_';
+const BACKUP_LOCAL_MAX     = 5;
+
+function guardarBackupLocal(arreglo) {
+  const clave = BACKUP_LOCAL_PREFIJO + new Date().toISOString().replace(/[:.]/g, '-');
+  try { localStorage.setItem(clave, JSON.stringify(arreglo)); }
+  catch (e) { console.warn('No se pudo guardar el respaldo local:', e); return null; }
+  const claves = listarBackupsLocales().map(b => b.clave);
+  claves.slice(0, Math.max(0, claves.length - BACKUP_LOCAL_MAX)).forEach(k => localStorage.removeItem(k));
+  return clave;
+}
+function listarBackupsLocales() {
+  return Object.keys(localStorage).filter(k => k.startsWith(BACKUP_LOCAL_PREFIJO)).sort().map(clave => {
+    let n = null;
+    try { n = JSON.parse(localStorage.getItem(clave)).length; } catch { /* copia ilegible */ }
+    return { clave, registros: n };
+  });
+}
+// Reemplaza los datos actuales por los de una copia y los sube a GitHub (la versión anterior queda en
+// el historial de commits del repo). Uso desde la consola: restaurarBackupLocal('ot_0dte_backup_2026-…')
+function restaurarBackupLocal(clave) {
+  const copia = JSON.parse(localStorage.getItem(clave) || 'null');
+  if (!Array.isArray(copia)) throw new Error('La copia no existe o no es válida');
+  guardarBackupLocal(trades);
+  trades = copia;
+  save();
+  renderDashboard(); renderHistorial(); updateSidebar();
+  notify(`Restaurada la copia con ${copia.length} registros`, 'green');
+}
+
+// Instante del registro más reciente de una lista (ediciones primero; sin sellos, fecha y hora de entrada).
+function msDelMasReciente(arreglo) {
+  let max = 0;
+  arreglo.forEach(t => {
+    const sello = t.editadoEn || t.creadoEn;
+    const ms    = sello ? Date.parse(sello) : msDeHoraET(t.fecha || '', t.hora || '00:00');
+    if (Number.isFinite(ms) && ms > max) max = ms;
+  });
+  return max;
+}
+
+function confirmarReemplazoLocal(remoto) {
+  const local = trades;
+  if (!local.length || JSON.stringify(local) === JSON.stringify(remoto)) return true;   // no hay nada que perder
+  const menos     = remoto.length < local.length;
+  const masAntiguo = !remoto.length || msDelMasReciente(remoto) < msDelMasReciente(local);
+  if (menos || masAntiguo) {
+    const masReciente = arr => { const m = msDelMasReciente(arr); return m ? fmtIsoET(isoET(m)) : '—'; };
+    const lineas = [
+      `GitHub tiene ${remoto.length} registros y este navegador tiene ${local.length}.`,
+      `Más reciente en GitHub: ${masReciente(remoto)}`,
+      `Más reciente aquí: ${masReciente(local)}`,
+      '',
+      'Aceptar: usar la versión de GitHub (se guarda primero una copia local de estos datos).',
+      'Cancelar: conservar los datos de este navegador tal como están.'
+    ];
+    if (!confirm(lineas.join('\n'))) {
+      setGHStatus('Se conservaron los datos de este navegador; no se cargó la versión de GitHub.', 'var(--amber)');
+      notify(`No se cargó GitHub: ahí hay ${remoto.length} registros y aquí ${local.length}. Datos locales intactos.`, 'amber', 7000);
+      return false;
+    }
+  }
+  console.log('Respaldo local antes de reemplazar:', guardarBackupLocal(local));
+  return true;
 }
 
 async function loadFromGitHub() {
@@ -982,9 +1170,15 @@ async function loadFromGitHub() {
     const res = await fetch(ghApiUrl(cfg), { headers: ghHeaders(cfg) });
     if (res.status === 404) { setSyncStatus('ok'); return true; } // archivo aún no existe
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data    = await res.json();
-    const content = JSON.parse(decodeURIComponent(escape(atob(data.content.replace(/\n/g, '')))));
-    trades = Array.isArray(content) ? content : [];
+    const data = await res.json();
+    if (!data.content) {
+      // La Contents API no devuelve contenido de archivos de más de 1 MB. Nunca se trata como "sin datos".
+      throw new Error(data.encoding === 'none' ? 'trades.json supera 1 MB: GitHub no devuelve su contenido por esta API' : 'GitHub devolvió el archivo sin contenido');
+    }
+    const contenido = JSON.parse(ghDecodificar(data.content));
+    if (!Array.isArray(contenido)) throw new Error('trades.json en GitHub no es una lista de trades');
+    if (!confirmarReemplazoLocal(contenido)) { setSyncStatus('conflicto'); return false; }
+    trades = contenido;
     const c = getGHConfig(); c.sha = data.sha; saveGHConfig(c);
     setSyncStatus('ok');
     return true;
@@ -1004,7 +1198,7 @@ async function saveToGitHub() {
     return;
   }
   setSyncStatus('syncing');
-  const content = btoa(unescape(encodeURIComponent(JSON.stringify(trades, null, 2))));
+  const content = ghCodificar(JSON.stringify(trades, null, 2));
   const body = {
     message: `trades: ${trades.length} registros — ${today()}`,
     content,
@@ -1137,7 +1331,7 @@ async function ghPutEstrategia() {
   const cfg = getGHConfig();
   if (!cfg || !cfg.token || !cfg.owner || !cfg.repo) return 'local';
   const url = ghApiUrlFor(cfg, 'estrategia.json');
-  const content = btoa(unescape(encodeURIComponent(JSON.stringify(estrategia, null, 2))));
+  const content = ghCodificar(JSON.stringify(estrategia, null, 2));
   for (let intento = 0; intento < 2; intento++) {
     if (!estrategiaSha) {
       const r = await fetch(url, { headers: ghHeaders(cfg) });
@@ -1183,7 +1377,7 @@ async function cargarEstrategiaGitHub() {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     estrategiaSha = data.sha;
-    const remota = JSON.parse(decodeURIComponent(escape(atob(data.content.replace(/\n/g, '')))));
+    const remota = JSON.parse(ghDecodificar(data.content));
     if (estrategiaValida(remota) && remota.version > estrategia.version) {
       estrategia = remota;
       try { localStorage.setItem(ESTRATEGIA_KEY, JSON.stringify(estrategia)); } catch { /* sin almacenamiento */ }
@@ -1412,7 +1606,7 @@ function renderReporteRegimen() {
     : '<div class="empty"><div class="empty-icon">◌</div><div class="empty-text">Sin trades cerrados</div></div>';
 
   // 2) por tipo de mercado
-  const grupos = [['tendencia', 'Tendencia'], ['chop', 'Chop / lateral'], ['momentum', 'Momentum (primera hora)'], ['', 'Sin clasificar']];
+  const grupos = [['tendencia_fuerte', TIPOS_MERCADO.tendencia_fuerte], ['tendencia_moderada', TIPOS_MERCADO.tendencia_moderada], ['chop', TIPOS_MERCADO.chop], ['otro', TIPOS_MERCADO.otro], ['', 'Sin clasificar']];
   const avg = (list, k) => { const v = list.filter(t => tieneVal(t[k])).map(t => t[k]); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
   let h = `<table><thead><tr><th>Tipo</th><th>Trades</th><th>Win rate</th><th>P&amp;L</th><th>Expectativa</th><th>% camino a TP medio (pérdidas)</th></tr></thead><tbody>`;
   grupos.forEach(([k, label]) => {
@@ -1459,8 +1653,9 @@ function renderReporteModelo() {
   const filas = cl.filter(t => tieneVal(t.spyEntryPrice) && tieneVal(t.spyExitPrice) && tieneVal(t.delta) && tieneVal(t.primaOut)).map(t => {
     const dir  = t.tipo === 'PUT' ? -1 : 1;
     const mov  = (t.spyExitPrice - t.spyEntryPrice) * dir;     // pts de SPY a favor (+) o en contra (−)
-    const real = t.primaOut - t.prima;                         // $ por acción
-    const pred = t.delta * mov;                                // modelo de solo delta
+    const sg   = signoDireccion(t.direccion === 'corto');      // en una venta la prima baja a favor
+    const real = (t.primaOut - t.prima) * sg;                  // $ por acción
+    const pred = t.delta * mov * sg;                           // modelo de solo delta
     return { t, mov, real, pred, res: real - pred, efec: Math.abs(mov) >= 0.2 ? real / mov : null, min: minutosEntre(t.hora, t.horaOut) };
   });
   const resEl = document.getElementById('r-mod-resumen'), tabEl = document.getElementById('r-mod-tabla');
@@ -1610,7 +1805,16 @@ async function borrarTodasCapturas(tradeId, capturas) {
   }
 }
 
-let trades = JSON.parse(localStorage.getItem('ot_0dte_trades') || '[]');
+// Si el almacenamiento del navegador está corrupto, se arranca con la lista vacía en vez de morir: lo guardado en
+// GitHub se recarga en el init y las copias locales se recuperan desde la consola con restaurarBackupLocal(clave).
+let trades = [];
+try {
+  trades = JSON.parse(localStorage.getItem('ot_0dte_trades') || '[]');
+  if (!Array.isArray(trades)) trades = [];
+} catch (e) {
+  console.error('Los datos locales del navegador no se pudieron leer:', e);
+  setTimeout(() => notify('Los datos locales del navegador están dañados. Conecta GitHub (⚙) para recargar tus trades.', 'red', 9000), 0);   // aplazado: notify aún no existe durante el arranque
+}
 let editingId = null;
 let chartEquity, chartDist, chartPnl, rChartEquity, rChartTipo, rChartMes, rChartTicker, rChartHora, rChartPR;
 
@@ -1666,8 +1870,7 @@ function setModoNuevo(m) {
   }
   const pg = document.getElementById('page-nueva');
   if (pg) pg.classList.toggle('modo-real', modoNuevo === 'real');
-  const sb = document.getElementById('btn-save-trade');
-  if (sb) sb.textContent = modoNuevo === 'real' ? 'Guardar trade REAL →' : 'Guardar trade →';
+  actualizarEtiquetaGuardar(document.getElementById('f-estado').value === 'no_tomada');
 }
 
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
@@ -1676,10 +1879,8 @@ function uid() { return Date.now().toString(36) + Math.random().toString(36).sli
    RELOJ DE SESIÓN 0DTE
 ═══════════════════════════════════════════════════ */
 function getETMinutes() {
-  const now = new Date();
-  const etStr = now.toLocaleString('en-US', { timeZone: 'America/New_York', hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false });
-  const [h, m, s] = etStr.split(':').map(Number);
-  return { mins: h * 60 + m, secs: s, h, m, s, str: etStr };
+  const p = partesET();
+  return { mins: p.h * 60 + p.mi, secs: p.s, h: p.h, m: p.mi, s: p.s, str: `${pad2(p.h)}:${pad2(p.mi)}:${pad2(p.s)}` };
 }
 
 function getCTTime() {
@@ -1797,17 +1998,19 @@ function navigate(page) {
     document.getElementById('f-fecha').value = today();
     // Pre-fill hora actual ET
     const et = getETMinutes();
-    document.getElementById('f-hora').value = `${String(et.h).padStart(2,'0')}:${String(et.m).padStart(2,'0')}`;
-    // Reinicia el checklist y el score cada vez que se abre esta página
-    document.querySelectorAll('#quick-checks .toggle.on').forEach(t=>t.classList.remove('on'));
+    document.getElementById('f-hora').value = `${pad2(et.h)}:${pad2(et.m)}`;
+    // Reinicia el checklist cada vez que se abre esta página: queda "sin evaluar", con los interruptores apagados
+    apagarChecklist('f-chk-');
     document.getElementById('f-prueba').checked = false;
+    tosCargado = null;
+    origenManual = false;
     setModoNuevo(modoNuevo);
-    updateQuickScore();
+    proponerOrigenForm();
     calcOCOInline();
+    actualizarFormulario();
   }
 }
 
-function today() { return new Date().toISOString().split('T')[0]; }
 function fmtDate(d) { if(!d) return '—'; const [y,m,day]=d.split('-'); return `${day}/${m}/${y}`; }
 function fmtMoney(v, sign=true) {
   const abs = Math.abs(v).toFixed(0);
@@ -1867,7 +2070,7 @@ function renderDashboard() {
   stEl.className   = 'stat-val ' + (streakType==='win'?'green':streakType==='loss'?'red':'');
   document.getElementById('s-streak-meta').textContent = streak ? (streakType==='win'?'racha ganadora':'racha perdedora') : '—';
 
-  const tod = tradesVista().filter(t=>t.fecha===today()).length;
+  const tod = tradesVista().filter(t=>!esNoTomada(t) && t.fecha===today()).length;   // una señal no tomada no es un trade
   document.getElementById('s-today').textContent = tod;
   document.getElementById('s-today').className   = 'stat-val ' + (tod>=1?'amber':'green');
   document.getElementById('s-today-meta').textContent = tod>=1?'límite alcanzado':'máx 1/día';
@@ -1875,7 +2078,7 @@ function renderDashboard() {
   buildEquityChart();
   buildDistChart();
 
-  const recent = [...tradesVista()].sort((a,b)=>b.fecha>a.fecha?1:(b.hora||'')>(a.hora||'')?1:-1).slice(0,5);
+  const recent = [...tradesVista()].sort((a,b)=>a.fecha===b.fecha?((a.hora||'')<(b.hora||'')?1:-1):(a.fecha<b.fecha?1:-1)).slice(0,5);   // más reciente primero (fecha y hora)
   const rl = document.getElementById('dash-recent-list');
   if (!recent.length) {
     rl.innerHTML = '<div class="empty"><div class="empty-icon">◌</div><div class="empty-text">Sin trades registrados</div></div>';
@@ -1883,6 +2086,19 @@ function renderDashboard() {
     rl.innerHTML = recent.map(t => {
       const st = stateInfo(t.estado);
       const horaTag = t.hora ? `<span class="badge badge-dim">${t.hora}</span>` : '';
+      if (esNoTomada(t)) return `<div class="timeline-entry">   // C1: señal no tomada. Se lista, pero no es un trade ni tiene P&L
+        <div class="tl-dot" style="background:${st.color}"></div>
+        <div class="tl-content">
+          <div class="tl-header">
+            <span class="tl-ticker">${t.ticker}</span>
+            <span class="badge badge-blue">NO TOMADA</span>
+            <span class="badge ${t.tipo==='CALL'?'badge-green':'badge-red'}">${t.tipo}</span>
+            ${horaTag}
+            <span class="tl-date">${fmtDate(t.fecha)}</span>
+          </div>
+          <div class="tl-detail">${escEst(etiquetaDe(MOTIVOS_NO_TOMADA, t.motivoNoTomada))}</div>
+        </div>
+      </div>`;
       return `<div class="timeline-entry">
         <div class="tl-dot" style="background:${st.color}"></div>
         <div class="tl-content">
@@ -1912,6 +2128,7 @@ function stateInfo(estado) {
     perdida:  { color:'var(--red)',   label:'SL' },
     forzado:  { color:'var(--blue)',  label:'Forzado' },
     manual:   { color:'var(--muted)', label:'Manual' },
+    no_tomada:{ color:'var(--blue)',  label:'No tomada' },
   };
   return map[estado] || { color:'var(--muted)', label:estado };
 }
@@ -1961,7 +2178,7 @@ function buildDistChart() {
 ═══════════════════════════════════════════════════ */
 function toggleCheck(el) { el.classList.toggle('on'); }
 
-// Labels del checklist rápido, en el mismo orden que los toggles de #quick-checks.
+// Labels del checklist, en el mismo orden que los interruptores del editor (checklistHtml).
 const CHECKLIST_LABELS = [
   'EMA 9 > EMA 21 + precio sobre VWAP',
   'RSI 35–70 (15 min)',
@@ -1972,8 +2189,8 @@ const CHECKLIST_LABELS = [
 
 // Lee el ESTADO FINAL de los toggles (no acumula por clic) y arma el bloque de texto + el detalle estructurado.
 // Llamar esto solo al guardar el trade evita duplicados sin importar cuántas veces se prendió/apagó cada criterio.
-function buildChecklistNota() {
-  const toggles  = document.querySelectorAll('#quick-checks .toggle');
+function buildChecklistNota(lista = '#quick-checks') {
+  const toggles  = document.querySelectorAll(lista + ' .toggle');
   const estados  = [...toggles].map(t => t.classList.contains('on'));
   const score    = estados.filter(Boolean).length;
   const lineas   = CHECKLIST_LABELS.map((label, i) => `${estados[i] ? '✓' : '✗'} ${label}`);
@@ -1992,28 +2209,6 @@ function updateFullChecklist() {
   document.getElementById('full-score-text').style.color = colors[score];
 }
 
-function updateQuickScore() {
-  const toggles = document.querySelectorAll('#quick-checks .toggle');
-  const score   = [...toggles].filter(t=>t.classList.contains('on')).length;
-  const dots    = document.querySelectorAll('#q-dots .score-dot');
-  const colors  = ['var(--muted)','var(--red)','var(--red)','var(--amber)','var(--blue)','var(--accent)'];
-  const texts   = ['0/5 — Sin verificar','1/5 — No operar','2/5 — No operar','3/5 — Esperar','4/5 — Posible entrada','5/5 — Entrada válida ✓'];
-  dots.forEach((d,i) => { d.style.background = i<score ? colors[Math.max(1,score)] : 'var(--bg4)'; });
-  document.getElementById('q-score-text').textContent = texts[score];
-
-  // Sincroniza automáticamente el dropdown "Score checklist" con el checklist real
-  const scoreOptions = [
-    '0 — No operar',
-    '1 — No operar',
-    '2 — No operar',
-    '3 — Esperar',
-    '4 — Posible entrada',
-    '5 — Entrada válida'
-  ];
-  const fScore = document.getElementById('f-score');
-  if (fScore) fScore.value = scoreOptions[score];
-}
-
 /* ═══════════════════════════════════════════════════
    OCO INLINE CALC — SPY 0DTE calibrado
 ═══════════════════════════════════════════════════ */
@@ -2022,8 +2217,9 @@ function calcOCOInline() {
   const c = parseInt(document.getElementById('f-contratos').value) || 1;
   const prev = document.getElementById('f-oco-preview');
   if (!p || p <= 0) { prev.innerHTML=''; return; }
-  const sl    = (p * (1 - SL_DEFAULT)).toFixed(2);
-  const tp    = (p * (1 + TP_DEFAULT)).toFixed(2);
+  const corto = document.getElementById('f-direccion').value === 'corto';   // en una venta el stop queda por encima de la entrada
+  const sl    = (p * (1 - SL_DEFAULT * signoDireccion(corto))).toFixed(2);
+  const tp    = (p * (1 + TP_DEFAULT * signoDireccion(corto))).toFixed(2);
   const slDlr = (p * SL_DEFAULT * 100 * c).toFixed(0);
   const tpDlr = (p * TP_DEFAULT * 100 * c).toFixed(0);
   const cost  = (p * 100 * c).toFixed(2);
@@ -2043,13 +2239,20 @@ function calcOCOInline() {
         <span>R:R <strong style="color:var(--green)">1:${rr}</strong></span>
         <span>Óptimo: <strong style="color:var(--blue)">${opt_c}c</strong> con esta prima</span>
       </div>
+      ${corto ? `<div style="margin-top:6px;font-size:11px;color:var(--amber);font-family:var(--mono)">Venta (posición corta): la prima baja a tu favor; el stop queda por encima de la entrada.</div>` : ''}
       ${fueraRango ? `<div style="margin-top:6px;font-size:11px;color:var(--amber);font-family:var(--mono)">⚠ Prima fuera del rango SPY ($${PRIMA_MIN}–$${PRIMA_MAX})</div>` : ''}
       ${overBudget ? `<div style="margin-top:4px;font-size:11px;color:var(--red);font-family:var(--mono)">⚠ Costo excede el 5% del capital</div>` : ''}
     </div>`;
 }
 
 /* ═══════════════════════════════════════════════════
-   IMPORTAR CSV DE TOS (Fase 2/3 — puerto JS del parser Python)
+   IMPORTAR CSV DE TOS (Account Statement)
+   Lee tres secciones del estado de cuenta:
+   - Account Trade History: ejecuciones (hora con segundos, lado, precio, tipo de orden).
+   - Account Order History: órdenes y su OCO → hora en que se colocó la entrada, precio límite y niveles de SL/TP.
+   - Cash Balance: comisiones de cada ejecución.
+   El emparejado es por POSICIÓN, no por rótulo: una compra abre o cierra según lo que hubiera abierto antes.
+   Así sale bien una venta de la opción (posición corta), que antes se registraba con el signo del P&L invertido.
 ═══════════════════════════════════════════════════ */
 const TOS_SECTION_TITLES = new Set([
   'Cash Balance','Futures Statements','Forex Statements',
@@ -2087,94 +2290,239 @@ function tosParseCsvLine(linea) {
   return out.map(s=>s.trim());
 }
 
-function tosParsearTradeHistory(lineasSeccion) {
-  const filas = lineasSeccion.filter(l=>l.trim());
-  if (!filas.length) return [];
-  const headers = tosParseCsvLine(filas[0]);
-  const patas = [];
-  for (let i=1; i<filas.length; i++) {
-    const vals = tosParseCsvLine(filas[i]);
-    const row = {};
-    headers.forEach((h,idx)=> row[h.trim()] = (vals[idx]||'').trim());
-    if (row['Exec Time']) patas.push(row);
-  }
-  return patas;
-}
-
 function tosNum(v) {
   if (v===undefined || v===null || v==='' || v==='~') return null;
   const n = parseFloat(v);
-  return isNaN(n) ? null : n;
+  return isNaN(n) ? null : n;          // parseFloat('.88') es 0.88
 }
 
-function tosEmparejarTrades(patas) {
-  const grupos = {};
-  patas.forEach(p=>{
-    const clave = [p['Symbol'], p['Strike'], p['Exp'], p['Type']].join('|');
-    (grupos[clave] = grupos[clave] || []).push(p);
+// Filas de una sección como objetos { columna: valor }, usando la primera fila como cabecera.
+function tosTabla(lineasSeccion) {
+  const filas = (lineasSeccion || []).filter(l => l.trim());
+  if (filas.length < 2) return [];
+  const headers = tosParseCsvLine(filas[0]);
+  return filas.slice(1).map(l => {
+    const vals = tosParseCsvLine(l), fila = {};
+    headers.forEach((h, i) => { if (h) fila[h] = (vals[i] || '').trim(); });
+    return fila;
   });
+}
 
-  const trades = [];
-  Object.values(grupos).forEach(grupo=>{
-    const apertura = grupo.find(p=>p['Pos Effect']==='TO OPEN');
-    const cierre   = grupo.find(p=>p['Pos Effect']==='TO CLOSE');
-    if (!apertura) return;
+// "7/16/26 10:30:24" → { fecha:'2026-07-16', hora:'10:30:24', seg: segundos desde medianoche }
+function tosInstante(s) {
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{2,4}) (\d{1,2}):(\d{2}):(\d{2})$/.exec(String(s || '').trim());
+  if (!m) return null;
+  const yy = m[3].length === 4 ? m[3] : '20' + m[3];
+  return { fecha: `${yy}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}`, hora: `${m[4].padStart(2, '0')}:${m[5]}:${m[6]}`, seg: (+m[4]) * 3600 + (+m[5]) * 60 + (+m[6]) };
+}
 
-    const [fechaStr, horaIn] = apertura['Exec Time'].split(' ');
-    const [mm,dd,yy] = fechaStr.split('/');
-    const fecha = `20${yy}-${mm.padStart(2,'0')}-${dd.padStart(2,'0')}`;
-    const primaIn   = tosNum(apertura['Price']);
-    const contratos = Math.abs(parseInt(apertura['Qty']||'1'));
+// Ejecuciones de la sección Account Trade History, en orden cronológico.
+function tosPatas(seccion) {
+  return tosTabla(seccion).map(f => ({
+    instante: tosInstante(f['Exec Time']), lado: f['Side'], qty: Math.abs(parseInt(f['Qty']) || 0), efecto: f['Pos Effect'],
+    simbolo: f['Symbol'], exp: f['Exp'], strike: tosNum(f['Strike']), tipo: f['Type'], precio: tosNum(f['Price']), orden: f['Order Type'] || '',
+  })).filter(p => p.instante && p.qty > 0).sort((a, b) => a.instante.seg - b.instante.seg);
+}
 
-    const trade = {
-      ticker: apertura['Symbol'], tipo: apertura['Type'], fecha, hora: horaIn,
-      strike: apertura['Strike'], prima: primaIn, contratos,
-      estado: 'abierto', horaOut: '', primaOut: null, pnl: null, cierreVia: '',
-    };
+// Liquidaciones del bróker (Cash Balance, tipo LIQ): cierran por la fuerza lo que esté abierto. En paperMoney
+// ocurren al abrir una venta por error y la cuenta vuelve a su saldo inicial; el archivo no trae precio de cierre.
+function tosLiquidaciones(seccion) {
+  return tosTabla(seccion).filter(f => f['TYPE'] === 'LIQ')
+    .map(f => ({ instante: tosInstante(`${f['DATE'] || ''} ${f['TIME'] || ''}`) })).filter(l => l.instante).sort((a, b) => a.instante.seg - b.instante.seg);
+}
 
-    if (cierre) {
-      const primaOut = tosNum(cierre['Price']);
-      const horaOut  = cierre['Exec Time'].split(' ')[1];
-      const orderType = cierre['Order Type'] || '';
-      let pnl = null;
-      if (primaIn!==null && primaOut!==null) pnl = Math.round((primaOut-primaIn)*100*contratos*100)/100;
-      const estado = pnl===null ? 'manual' : (pnl>0 ? 'ganancia' : (pnl<0 ? 'perdida' : 'manual'));
-      Object.assign(trade, { estado, horaOut, primaOut, pnl, cierreVia: orderType });
+// Comisiones de cada ejecución (Cash Balance): { "AAAA-MM-DD HH:MM:SS": dólares }
+function tosComisiones(seccion) {
+  const out = {};
+  tosTabla(seccion).forEach(f => {
+    const t = tosInstante(`${f['DATE'] || ''} ${f['TIME'] || ''}`);
+    if (f['TYPE'] !== 'TRD' || !t) return;
+    const valor = v => { const n = parseFloat(String(v || '').replace(/[()$]/g, '')); return isNaN(n) ? 0 : n; };
+    out[`${t.fecha} ${t.hora}`] = Math.round((Math.abs(valor(f['Misc Fees'])) + Math.abs(valor(f['Commissions & Fees']))) * 100) / 100;
+  });
+  return out;
+}
+
+/* Órdenes de la sección Account Order History.
+   Cada orden ocupa un bloque: una fila principal (hora, lado, efecto, contrato, precio, tipo, estado) seguida de sus
+   líneas hijas «TRG BY #…» (disparador) y «OCO #…» (precio del nivel). De ahí salen el % y el precio del stop y del
+   límite. Las filas principales se leen por posición desde el final: los archivos de paperMoney traen una columna más. */
+function tosOrdenes(seccion) {
+  const bloques = [];
+  (seccion || []).filter(l => l.trim()).slice(1).forEach(linea => {       // la primera fila es la cabecera
+    const v = tosParseCsvLine(linea);
+    const esHija = v.some(x => /^(TRG BY|OCO) #/.test(x));
+    const pctTxt = v.find(x => /^TRG[+-]?\d/.test(x));
+    const pct    = pctTxt ? parseFloat(pctTxt.slice(3)) : undefined;     // con signo: TRG-30.00% → −30
+    if (!esHija) {
+      const instante = tosInstante(v[2] || '');
+      if (!instante) return;                                             // texto suelto de otra sección
+      bloques.push({ instante, lado: v[4], qty: Math.abs(parseInt(v[5]) || 0), efecto: v[v.length - 9] || '',
+                     simbolo: v[v.length - 8] || '', exp: v[v.length - 7] || '', strike: tosNum(v[v.length - 6]), tipo: v[v.length - 5] || '',
+                     precio: tosNum(v[v.length - 4]), orden: v[v.length - 3] || '', tif: v[v.length - 2] || '', estado: v[v.length - 1] || '',
+                     condTipo: null, condPct: pct, condPrecio: undefined });
+      return;
     }
-    trades.push(trade);
+    const b = bloques[bloques.length - 1];
+    if (!b) return;
+    const tipo = v.find(x => x === 'STP' || x === 'LMT');
+    if (tipo && !b.condTipo) b.condTipo = tipo;
+    if (pct !== undefined && b.condPct === undefined) b.condPct = pct;
+    const precio = v.find(x => /^-?(\d+(\.\d+)?|\.\d+)$/.test(x));       // el único número suelto de la línea hija
+    if (precio !== undefined && b.condPrecio === undefined) b.condPrecio = Math.abs(parseFloat(precio));
   });
-
-  trades.sort((a,b)=> (a.fecha+a.hora) < (b.fecha+b.hora) ? -1 : 1);
-  return trades;
+  return bloques;
 }
 
+// "16 JUL 26" → '2026-07-16'
+function tosFechaExp(s) {
+  const m = /^(\d{1,2}) ([A-Z]{3}) (\d{2})$/.exec(String(s || '').trim());
+  if (!m) return null;
+  const mes = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'].indexOf(m[2]) + 1;
+  return mes ? `20${m[3]}-${String(mes).padStart(2, '0')}-${m[1].padStart(2, '0')}` : null;
+}
+
+// P&L bruto de una operación, con el signo según la dirección: en una venta (corto) la prima sube en contra.
+const signoDireccion = corto => corto ? -1 : 1;
+function pnlDe(primaIn, primaOut, contratos, corto) {
+  if (primaIn === null || primaOut === null || primaIn === undefined || primaOut === undefined) return null;
+  return Math.round((primaOut - primaIn) * 100 * contratos * signoDireccion(corto));
+}
+
+const TOS_VIA_TXT = { STP:'Stop Loss automático', LMT:'Take Profit / límite', MKT:'cierre manual (mercado)' };
+
+// Un trade a partir de su ejecución de apertura (y la de cierre, si existe), enriquecido con el historial de órdenes.
+function armaTrade(abre, tAbre, cierra, corto, comis, ordenes) {
+  const mismo = o => o.simbolo === abre.simbolo && o.exp === abre.exp && o.strike === abre.strike && o.tipo === abre.tipo;
+  // Orden de entrada: la última orden «TO OPEN» llenada del contrato, puesta justo antes de la ejecución.
+  const ordenEnt = ordenes.filter(o => mismo(o) && o.efecto === 'TO OPEN' && o.estado === 'FILLED' && o.instante.seg <= tAbre.seg + 5)
+                          .sort((a, b) => b.instante.seg - a.instante.seg)[0];
+  // Órdenes de cierre colocadas junto con la entrada (el OCO): misma hora que la orden de entrada.
+  const tOco = ordenEnt ? ordenEnt.instante.seg : -999;
+  const oco  = ordenes.filter(o => mismo(o) && o.efecto === 'TO CLOSE' && Math.abs(o.instante.seg - tOco) <= 3);
+  // La rama stop es la de tipo stop y la de take profit la de tipo límite, valga lo que valga la posición. El % con
+  // signo no sirve para distinguirlas: en los archivos de julio la fila del límite repite el % del stop.
+  const stop = oco.find(o => o.condTipo === 'STP'), limite = oco.find(o => o.condTipo === 'LMT');
+  const abs = v => (v === null || v === undefined) ? null : Math.abs(v);
+  const exp = tosFechaExp(abre.exp);
+  const pnl = cierra ? pnlDe(abre.precio, cierra.precio, abre.qty, corto) : null;
+  // Motivo de salida. Si cerró una orden stop o límite, fue una rama del OCO y el signo del P&L dice cuál se tocó:
+  // pérdida → SL, ganancia → TP. El tipo de orden solo no alcanza (quien vendió pierde con un límite).
+  let motivoSalida = null;
+  if (cierra) {
+    if (cierra.orden === 'STP' || cierra.orden === 'LMT') motivoSalida = (pnl === null || pnl === 0) ? 'manual' : (pnl < 0 ? 'SL' : 'TP');
+    else if (cierra.instante.seg >= CIERRE_FORZADO * 60) motivoSalida = 'forzado';
+    else motivoSalida = 'manual';
+  }
+  return {
+    ticker: abre.simbolo, tipo: abre.tipo, strike: abre.strike, contratos: abre.qty,
+    direccion: corto ? 'corto' : 'largo',
+    fecha: tAbre.fecha, hora: tAbre.hora, prima: abre.precio,
+    tipoOrdenEntrada: abre.orden || null,
+    horaOrden: ordenEnt ? ordenEnt.instante.hora : null,       // mejor aproximación al momento de decidir
+    primaLimite: ordenEnt ? ordenEnt.precio : null,
+    esCeroDte: exp ? exp === tAbre.fecha : null,
+    estado: 'abierto', horaOut: '', primaOut: null, cierreVia: '', pnl, comisiones: comis, motivoSalida,
+    slPct: stop ? abs(stop.condPct) : null, slPrecio: stop ? (stop.condPrecio ?? null) : null,
+    tpPct: limite ? abs(limite.condPct) : null, tpPrecio: limite ? (limite.condPrecio ?? null) : null,
+  };
+}
+
+function tosEmparejarTrades(patas, ordenes, comisiones, liquidaciones = []) {
+  const trades = [], sinEmparejar = [], liquidadas = [];
+  const posiciones = {};                                       // contrato → lotes abiertos [{ qty (+ compra / − venta), precio, instante, pata }]
+  // Comisión de una ejecución según Cash Balance; undefined si el archivo no la trae (nunca se supone 0).
+  const comision = inst => comisiones[`${inst.fecha} ${inst.hora}`];
+  // Una liquidación cierra todas las posiciones abiertas en ese instante, sin precio de cierre ni resultado.
+  const liquidar = liq => Object.entries(posiciones).forEach(([clave, pos]) => {
+    pos.lotes.filter(l => l.qty !== 0).forEach(l => {
+      const t = armaTrade(l.pata, l.instante, null, l.qty < 0, comision(l.instante), ordenes);
+      trades.push(Object.assign(t, { contratos: Math.abs(l.qty), estado: 'forzado', horaOut: liq.instante.hora, primaOut: null, cierreVia: 'LIQ', pnl: null, motivoSalida: 'forzado' }));
+      liquidadas.push({ hora: l.instante.hora, contrato: clave.replace(/\|/g, ' '), cierre: liq.instante.hora });
+    });
+    posiciones[clave] = { lotes: [] };
+  });
+  // Ejecuciones y liquidaciones en orden cronológico
+  const eventos = [...patas.map(p => ({ seg: p.instante.seg, p })), ...liquidaciones.map(l => ({ seg: l.instante.seg, liq: l }))].sort((a, b) => a.seg - b.seg);
+  eventos.forEach(ev => {
+    if (ev.liq) { liquidar(ev.liq); return; }
+    const p = ev.p;
+    const clave = [p.simbolo, p.exp, p.strike, p.tipo].join('|');
+    const pos = posiciones[clave] = posiciones[clave] || { lotes: [] };
+    const neta = pos.lotes.reduce((s, l) => s + l.qty, 0);
+    const compra = p.lado === 'BUY';
+    let restante = p.qty;
+    // 1) Un cierre («TO CLOSE») cierra la posición contraria abierta en este archivo, lote a lote.
+    if (p.efecto === 'TO CLOSE' && ((compra && neta < 0) || (!compra && neta > 0))) {
+      while (restante > 0 && pos.lotes.length) {
+        const lote = pos.lotes[0], corto = lote.qty < 0, take = Math.min(restante, Math.abs(lote.qty));
+        const c1 = comision(lote.instante), c2 = comision(p.instante);
+        const t = armaTrade(lote.pata, lote.instante, p, corto, (c1 !== undefined && c2 !== undefined) ? Math.round((c1 + c2) * 100) / 100 : null, ordenes);
+        Object.assign(t, { contratos: take, horaOut: p.instante.hora, primaOut: p.precio, cierreVia: p.orden,
+                           estado: t.pnl === null ? 'manual' : (t.pnl > 0 ? 'ganancia' : t.pnl < 0 ? 'perdida' : 'manual') });
+        trades.push(t);
+        lote.qty += corto ? take : -take;
+        restante -= take;
+        if (lote.qty === 0) pos.lotes.shift();
+      }
+      if (!restante) return;
+    }
+    // 2) Un cierre sin posición contraria en este archivo: cierra algo abierto antes de lo que cubre el archivo (o TOS
+    //    lo rotuló mal). No se empareja y se avisa, en vez de inventar un trade.
+    if (p.efecto === 'TO CLOSE') { sinEmparejar.push(restante < p.qty ? Object.assign({}, p, { qty: restante }) : p); return; }
+    // 3) Una apertura («TO OPEN») abre o suma posición, como dice su rótulo.
+    pos.lotes.push({ qty: compra ? restante : -restante, precio: p.precio, instante: p.instante, pata: p });
+  });
+  // Posiciones que siguen abiertas al final del archivo
+  Object.values(posiciones).forEach(pos => pos.lotes.filter(l => l.qty !== 0).forEach(l => {
+    trades.push(Object.assign(armaTrade(l.pata, l.instante, null, l.qty < 0, comision(l.instante) ?? null, ordenes), { contratos: Math.abs(l.qty) }));
+  }));
+  trades.sort((a, b) => (a.fecha + a.hora) < (b.fecha + b.hora) ? -1 : 1);
+  return { trades, sinEmparejar, liquidadas };
+}
+
+// Devuelve { trades, sinEmparejar, liquidadas, modo }. modo: 'paper' si el archivo trae el aviso de paperMoney; si no, 'real'.
 function parseTosCsv(texto) {
   const secciones = tosLeerSecciones(texto);
-  if (!secciones['Account Trade History']) return [];
-  const patas = tosParsearTradeHistory(secciones['Account Trade History']);
-  return tosEmparejarTrades(patas);
+  const emparejado = tosEmparejarTrades(tosPatas(secciones['Account Trade History']), tosOrdenes(secciones['Account Order History']),
+                                        tosComisiones(secciones['Cash Balance']), tosLiquidaciones(secciones['Cash Balance']));
+  return { ...emparejado, modo: /paperMoney/i.test(String(texto).slice(0, 800)) ? 'paper' : 'real' };
+}
+
+// Los datos del estado de cuenta que se guardan con el registro.
+function tosCamposRegistro(t, pnl) {
+  return {
+    tipoOrdenTos: t.cierreVia || null, tipoOrdenEntradaTos: t.tipoOrdenEntrada || null,
+    horaExacta: t.hora, horaOutExacta: t.horaOut || null, horaOrden: t.horaOrden || null,
+    primaLimite: t.primaLimite ?? null, esCeroDte: t.esCeroDte ?? null,
+    slPct: t.slPct ?? null, slPrecio: t.slPrecio ?? null, tpPct: t.tpPct ?? null, tpPrecio: t.tpPrecio ?? null,
+    comisiones: t.comisiones ?? null,
+    pnlNeto: (pnl !== null && t.comisiones != null) ? Math.round((pnl - t.comisiones) * 100) / 100 : null,
+  };
 }
 
 let tosCandidatos = [];
+let tosImportacion = { trades: [], sinEmparejar: [], liquidadas: [], modo: 'paper' };
 
 function handleTosFile(file) {
   if (!file) return;
   const reader = new FileReader();
   reader.onload = (e) => {
-    let trades;
+    let res;
     try {
-      trades = parseTosCsv(e.target.result);
+      res = parseTosCsv(e.target.result);
     } catch (err) {
       document.getElementById('tos-import-status').innerHTML =
-        `<div style="color:var(--red);font-size:12px">Error leyendo el archivo: ${err.message}</div>`;
+        `<div style="color:var(--red);font-size:12px">Error leyendo el archivo: ${escEst(err.message)}</div>`;
       return;
     }
-    if (!trades.length) {
+    if (!res.trades.length && !res.sinEmparejar.length) {
       document.getElementById('tos-import-status').innerHTML =
         `<div style="color:var(--amber);font-size:12px">No se encontraron trades en "Account Trade History". ¿Es el archivo correcto (Account Statement)?</div>`;
       return;
     }
-    tosCandidatos = trades;
+    tosImportacion = res;
+    tosCandidatos = res.trades;
     renderTosCandidatos();
   };
   reader.readAsText(file);
@@ -2183,65 +2531,97 @@ function handleTosFile(file) {
 
 function renderTosCandidatos() {
   const el = document.getElementById('tos-import-status');
-  if (tosCandidatos.length === 1) {
-    fillFormFromTos(0);
-    el.innerHTML = `<div style="color:var(--green);font-size:12px">✓ 1 trade detectado y cargado en el formulario de abajo. Completa RSI / BB Width / Score / Delta y guarda.</div>`;
-    return;
+  const r = tosImportacion;
+  let html = `<div style="font-size:12px;color:var(--muted);margin-bottom:6px">Archivo de ${r.modo === 'real' ? 'cuenta de Schwab (dinero real)' : 'paperMoney'}.</div>`;
+  if (r.liquidadas.length) {
+    html += `<div style="font-size:12px;color:var(--red);margin-bottom:8px;line-height:1.7">⛔ ${r.liquidadas.length} posición(es) liquidada(s) por el bróker («Cash liquidation»): ${r.liquidadas.map(l => `${escEst(l.contrato)} abierta a las ${escEst(l.hora)}, liquidada a las ${escEst(l.cierre)}`).join('; ')}. El archivo no trae precio de cierre: se registran como cierre forzado sin resultado.</div>`;
   }
-  el.innerHTML = `
-    <div style="font-size:12px;color:var(--muted);margin-bottom:8px">${tosCandidatos.length} trades detectados — elige cuál cargar al formulario:</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      ${tosCandidatos.map((t,i)=>`
-        <button class="btn" onclick="fillFormFromTos(${i})">
-          ${t.hora} ${t.ticker} ${t.strike} ${t.tipo} — $${t.prima}→$${t.primaOut??'?'} (${t.estado})
-        </button>`).join('')}
-    </div>`;
+  if (r.sinEmparejar.length) {
+    html += `<div style="font-size:12px;color:var(--amber);margin-bottom:8px;line-height:1.7">⚠ ${r.sinEmparejar.length} ejecución(es) de cierre sin apertura en este archivo (posición abierta antes de lo que cubre el estado de cuenta, u orden mal rotulada por TOS). No se emparejan: revísalas contra el estado de cuenta.<br>` +
+      r.sinEmparejar.map(p => `${escEst(p.instante.hora)} ${escEst(p.lado)} ${escEst(p.simbolo)} ${escEst(String(p.strike))} ${escEst(p.tipo)} a $${p.precio}`).join('<br>') + '</div>';
+  }
+  if (r.trades.length > 1) {
+    html += `<div style="font-size:12px;color:var(--muted);margin-bottom:8px">${r.trades.length} trades detectados — elige cuál cargar al formulario:</div>
+      <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-start">
+        ${r.trades.map((t, i) => `<button class="btn" style="text-align:left" onclick="fillFormFromTos(${i})">${escEst(tosResumen(t))}</button>`).join('')}
+      </div>`;
+  }
+  el.innerHTML = html;
+  if (r.trades.length === 1) fillFormFromTos(0);
+}
+
+function tosResumen(t) {
+  return `${t.hora} ${t.ticker} ${t.strike} ${t.tipo} ${t.direccion === 'corto' ? 'VENTA' : 'compra'} — $${t.prima}${t.primaOut !== null ? ' → $' + t.primaOut : ''} (${t.estado}${t.pnl !== null ? ', ' + fmtMoney(t.pnl) : ''})`;
 }
 
 function fillFormFromTos(idx) {
   const t = tosCandidatos[idx];
   if (!t) return;
-  document.getElementById('f-ticker').value   = t.ticker;
-  document.getElementById('f-tipo').value     = t.tipo;
-  document.getElementById('f-fecha').value    = t.fecha;
-  document.getElementById('f-hora').value     = t.hora.slice(0,5);
-  document.getElementById('f-strike').value   = t.strike;
-  document.getElementById('f-prima').value    = t.prima;
-  document.getElementById('f-contratos').value= t.contratos;
-  document.getElementById('f-estado').value   = t.estado;
+  const g = id => document.getElementById(id);
+  g('f-ticker').value    = t.ticker;
+  g('f-tipo').value      = t.tipo;
+  g('f-fecha').value     = t.fecha;
+  g('f-hora').value      = t.hora.slice(0, 5);
+  g('f-strike').value    = t.strike;
+  g('f-prima').value     = t.prima;
+  g('f-contratos').value = t.contratos;
+  g('f-direccion').value = t.direccion;
+  g('f-estado').value    = t.estado;
+  tosCargado = t;      // desde aquí el formulario representa este trade: datos del estado de cuenta y hora de la orden
   toggleCierre();
-  if (t.horaOut)  document.getElementById('f-hora-out').value  = t.horaOut.slice(0,5);
-  if (t.primaOut!==null && t.primaOut!==undefined) document.getElementById('f-prima-out').value = t.primaOut;
-  const viaTxt = {STP:'Stop Loss automático', LMT:'Take Profit / límite', MKT:'cierre manual (mercado)'}[t.cierreVia] || t.cierreVia || '';
-  document.getElementById('f-notas').value = `Importado de TOS${viaTxt ? ' - cerrado via '+viaTxt : ''}`;
+  if (t.horaOut) g('f-hora-out').value = t.horaOut.slice(0, 5);
+  // La prima de salida del estado de cuenta es un precio real: nunca cuenta como autocompletada (C6).
+  if (t.primaOut !== null && t.primaOut !== undefined) { g('f-prima-out').value = t.primaOut; primaOutTocada = true; }
+  g('f-motivo-salida').value = t.motivoSalida || '';          // según la orden que cerró (stop → SL, límite → TP)
+  origenManual = true;
+  g('f-origen').value = 'tos';
+  setModoNuevo(tosImportacion.modo);                          // el archivo dice de qué cuenta viene
+  const viaTxt = t.cierreVia === 'LIQ' ? 'liquidación del bróker (Cash liquidation)' : (TOS_VIA_TXT[t.cierreVia] || t.cierreVia || '');
+  g('f-notas').value = `Importado de TOS${viaTxt ? ' - cerrado via ' + viaTxt : ''}`;
   calcOCOInline();
   calcResultado();
-  document.getElementById('tos-import-status').innerHTML +=
-    `<div style="color:var(--green);font-size:12px;margin-top:6px">✓ Cargado: ${t.ticker} ${t.strike} ${t.tipo} — completa RSI / BB Width / Score / Delta antes de guardar.</div>
-     <div style="font-size:12px;margin-top:4px;color:${modoNuevo==='real'?'var(--real)':'var(--muted)'}">Cuenta seleccionada: <strong>${modoNuevo==='real'?'DINERO REAL':'PAPER MONEY'}</strong> (cámbiala arriba si este archivo es de la otra cuenta).</div>`;
+  actualizarFormulario();
+  const n2 = v => (v === null || v === undefined) ? '—' : Number(v).toFixed(2);
+  const niveles = t.slPct !== null || t.tpPct !== null
+    ? `OCO colocado: SL ${t.slPct !== null ? '−' + t.slPct + ' % ($' + n2(t.slPrecio) + ')' : '—'} · TP ${t.tpPct !== null ? '+' + t.tpPct + ' % ($' + n2(t.tpPrecio) + ')' : '—'}` : 'sin OCO colocado con la entrada';
+  g('tos-import-status').innerHTML +=
+    `<div style="color:var(--green);font-size:12px;margin-top:8px">✓ Cargado: ${escEst(t.ticker)} ${escEst(String(t.strike))} ${escEst(t.tipo)} (${t.direccion === 'corto' ? 'venta, posición corta' : 'compra'}). Revisa y guarda; el contexto del Data Window y el delta se completan aparte.</div>
+     <div style="font-size:12px;margin-top:4px;color:var(--muted);line-height:1.7">${t.horaOrden ? `Orden de entrada${t.primaLimite !== null ? ' (límite $' + n2(t.primaLimite) + ')' : ''} colocada a las ${escEst(t.horaOrden)} ET · ` : ''}${t.tipoOrdenEntrada ? 'llenada como ' + escEst(t.tipoOrdenEntrada) : ''}${t.cierreVia ? ` · cierre por ${escEst(t.cierreVia)}${t.motivoSalida ? ' → motivo de salida <strong>' + t.motivoSalida + '</strong>' : ''}` : ''}${t.comisiones !== null ? ' · comisiones $' + t.comisiones.toFixed(2) : ''} · ${niveles}.<br>Las horas se guardan como vienen en el archivo y se tratan como hora de Nueva York (ET).</div>
+     <div style="font-size:12px;margin-top:4px;color:${modoNuevo === 'real' ? 'var(--real)' : 'var(--muted)'}">Cuenta detectada en el archivo: <strong>${modoNuevo === 'real' ? 'DINERO REAL' : 'PAPER MONEY'}</strong> (cámbiala arriba si no es correcta).</div>`;
 }
+
 
 /* ═══════════════════════════════════════════════════
    RESULTADO CALC
 ═══════════════════════════════════════════════════ */
 function toggleCierre() {
-  const estado = document.getElementById('f-estado').value;
-  document.getElementById('cierre-fields').style.display = estado==='abierto' ? 'none' : 'block';
-  const p = parseFloat(document.getElementById('f-prima').value)||0;
-  if (estado==='ganancia') document.getElementById('f-prima-out').value = (p*(1+TP_DEFAULT)).toFixed(2);
-  if (estado==='perdida')  document.getElementById('f-prima-out').value = (p*(1-SL_DEFAULT)).toFixed(2);
-  if (estado==='forzado')  document.getElementById('f-prima-out').value = '';
+  const g = id => document.getElementById(id);
+  const estado   = g('f-estado').value;
+  const noTomada = estado === 'no_tomada';
+  const cerrado  = !noTomada && estado !== 'abierto';
+  g('f-no-tomada-fields').style.display = noTomada ? 'block' : 'none';
+  g('f-spy-fields').style.display      = noTomada ? 'none'  : 'block';
+  g('cierre-fields').style.display     = cerrado ? 'block' : 'none';
+  const p = numONulo(g('f-prima').value) || 0;
+  primaOutTocada = false;   // C6: lo que se escribe a continuación lo pone el formulario, no el usuario
+  const signo = signoDireccion(g('f-direccion').value === 'corto');
+  if (estado==='ganancia') g('f-prima-out').value = (p*(1+TP_DEFAULT*signo)).toFixed(2);
+  if (estado==='perdida')  g('f-prima-out').value = (p*(1-SL_DEFAULT*signo)).toFixed(2);
+  if (estado==='forzado')  g('f-prima-out').value = '';
   // Pre-fill hora cierre ET
   const et = getETMinutes();
-  document.getElementById('f-hora-out').value = `${String(et.h).padStart(2,'0')}:${String(et.m).padStart(2,'0')}`;
+  g('f-hora-out').value = `${pad2(et.h)}:${pad2(et.m)}`;
+  g('f-motivo-salida').value = MOTIVO_SEGUN_ESTADO[estado] || '';
+  if (noTomada) g('f-prueba').checked = false;
   calcResultado();
+  actualizarFormulario();
 }
 
 function calcResultado() {
   const pIn  = parseFloat(document.getElementById('f-prima').value)||0;
   const pOut = parseFloat(document.getElementById('f-prima-out').value)||0;
   const c    = parseInt(document.getElementById('f-contratos').value)||1;
-  const pnl  = (pOut - pIn) * 100 * c;
+  const pnl  = (pOut - pIn) * 100 * c * signoDireccion(document.getElementById('f-direccion').value === 'corto');
   const pct  = pIn ? ((pOut-pIn)/pIn*100).toFixed(1) : 0;
   const el   = document.getElementById('resultado-calc');
   if (!pOut) { el.innerHTML=''; return; }
@@ -2252,10 +2632,7 @@ function calcResultado() {
 }
 
 /* ═══════════════════════════════════════════════════
-   SAVE TRADE
-═══════════════════════════════════════════════════ */
-/* ═══════════════════════════════════════════════════
-   MEDIDAS DE RÉGIMEN (chop vs tendencia) + tipo de mercado
+   MEDIDAS DE RÉGIMEN (chop vs tendencia)
    Se leen del Data Window del script (gráfico de 15 min, cursor en la vela de entrada) y se guardan en cada trade
    como datos crudos, para que los umbrales salgan de tus trades. Todas son opcionales: una serie que aún no existe a esa hora
    (eficiencia antes de las 10:30, rango de apertura antes de las 10:00) se deja vacía y se guarda como null.
@@ -2269,113 +2646,894 @@ const REG_CAMPOS = [
   { k:'regCruces',    id:'cruces', label:'Cruces VWAP hoy',             step:'1',    min:0, entero:true, ph:'2' },
   { k:'regEfic',      id:'efic',   label:'Eficiencia precio (0–1)',     step:'0.01', min:0, max:1,     ph:'0.45' },
 ];
-const TIPOS_MERCADO = { tendencia:'Tendencia', chop:'Chop / lateral', momentum:'Momentum (primera hora)' };
 
-function regimenHtml(prefix, t) {
+/* ═══════════════════════════════════════════════════
+   ESQUEMA 2 — captura de datos para el modelo (C1–C8, C10, C11)
+   Principios:
+   - Point-in-time: se guarda lo que se vio al decidir y no se recalcula después.
+   - Números crudos. null = "no registrado"; nunca un 0 como centinela.
+   - Se registran todas las decisiones, tomadas o no (C1).
+   - Todo campo nuevo es opcional al leer: los 61 registros viejos siguen cargando tal cual.
+═══════════════════════════════════════════════════ */
+// Un 0 es un valor real: solo el campo vacío da null.
+function numONulo(v) {
+  const s = String(v ?? '').trim();
+  if (s === '') return null;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+}
+const mismoValor = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+// bbWidthPct es el nombre nuevo de «iv» (el formulario siempre lo rotuló «BB Width %»). Los registros viejos se leen por el alias.
+function bbWidthDe(t) { return Object.prototype.hasOwnProperty.call(t, 'bbWidthPct') ? t.bbWidthPct : (t.iv ?? null); }
+// Score del checklist como número, o null si no se evaluó. Los registros del esquema 1 siempre traen número.
+function scoreDe(t) { return Number.isFinite(t.score) ? t.score : null; }
+// Señal no tomada (C1). Los registros anteriores al esquema 2 son todos trades tomados.
+function esNoTomada(t) { return t.decision === 'no_tomada' || t.estado === 'no_tomada'; }
+
+const MOTIVOS_NO_TOMADA = [
+  ['checklist_incompleto', 'Checklist incompleto'],
+  ['conflicto_15_1',       'Conflicto entre 15 min y 1 min'],
+  ['fuera_ventana',        'Fuera de ventana'],
+  ['dia_cautela',          'Día de cautela'],
+  ['prima_fuera_rango',    'Prima fuera de rango'],
+  ['sin_tiempo',           'Sin tiempo o atención'],
+  ['sin_senal',            'Sin señal en el día'],
+  ['otro',                 'Otro (lo describo abajo)'],
+];
+const MOTIVOS_SALIDA = [
+  ['TP',      'TP — take profit'],
+  ['SL',      'SL — stop loss'],
+  ['tiempo',  'Tiempo — salida por hora'],
+  ['manual',  'Manual'],
+  ['forzado', 'Forzado — cierre de las 15:45'],
+];
+// Motivo de salida que se propone al elegir el estado. Es una propuesta editable: el estado ya dice cómo cerró.
+const MOTIVO_SEGUN_ESTADO = { ganancia:'TP', perdida:'SL', manual:'manual', forzado:'forzado' };
+const ORIGENES = {
+  en_vivo:     'En vivo (capturado al decidir u operar)',
+  retroactivo: 'Retroactivo (horas o días después)',
+  tos:         'Importado del estado de cuenta de TOS',
+  legado:      'Anterior al esquema 2',
+};
+function opcionesHtml(lista, valor, sinValor = 'Sin indicar') {
+  return `<option value="">${sinValor}</option>` +
+    lista.map(([k, l]) => `<option value="${k}" ${valor === k ? 'selected' : ''}>${l}</option>`).join('');
+}
+const etiquetaDe = (lista, k) => (lista.find(x => x[0] === k) || [null, k || '—'])[1];
+
+/* ── C2/C11: contexto al decidir ────────────────────────────────────────────────────────────────────────────
+   Mismos campos en «Nuevo Trade», «Editar» y la exportación, en el orden del Data Window de TradingView:
+   SPY al decidir (cierre de la vela), EMA 9, EMA 21, VWAP, RSI 14, BB Width % y las medidas de régimen. */
+const CTX_CAMPOS = [
+  { k:'spyPrecioDecision', id:'spy',  label:'SPY al decidir',     step:'0.01', min:0,           ph:'612.45' },
+  { k:'ema9',  id:'ema9', label:'EMA 9',  step:'0.01', min:0, ph:'612.30' },
+  { k:'ema21', id:'ema21', label:'EMA 21', step:'0.01', min:0, ph:'611.95' },
+  { k:'vwap',  id:'vwap', label:'VWAP',   step:'0.01', min:0, ph:'612.10' },
+  { k:'rsi',   id:'rsi',  label:'RSI 14 (35–70)', step:'0.01', min:0, max:100, ph:'58' },
+  { k:'bbWidthPct', id:'bbw', label:'BB Width % (< 3.5)', step:'0.01', min:0, ph:'0.85' },
+  ...REG_CAMPOS,
+];
+// Los que se pueden leer a cualquier hora de la ventana: son los que cuenta el indicador «n de N».
+const CTX_NUCLEO = ['spyPrecioDecision', 'ema9', 'ema21', 'vwap', 'rsi', 'bbWidthPct', 'velaEstado', 'tendencia1m', 'tipoMercado'];
+const TIPOS_MERCADO = { tendencia_fuerte:'Tendencia fuerte (≈ más de 45°)', tendencia_moderada:'Tendencia moderada (≈ 15–35°)', chop:'Chop / lateral', otro:'Otro' };
+const VELAS_ESTADO  = { cerrada:'Cerrada', en_formacion:'En formación' };
+const TENDENCIAS_1M = { alcista:'Alcista', bajista:'Bajista', lateral:'Lateral' };
+const ALINEACIONES  = { coincide:'Coincide', conflicto:'Conflicto', neutro:'Neutro' };
+
+// Comparación entre la dirección operada (tipo) y lo que muestra el 1 min. Se calcula y se guarda el resultado.
+function alineacionDe(tipo, tendencia1m) {
+  if (tendencia1m === 'lateral') return 'neutro';
+  if (!tendencia1m || (tipo !== 'CALL' && tipo !== 'PUT')) return null;
+  return (tipo === 'CALL') === (tendencia1m === 'alcista') ? 'coincide' : 'conflicto';
+}
+const etiquetaAlineacion = a => (a ? ALINEACIONES[a] || a : '');
+
+function contextoHtml(prefix, t) {
   t = t || {};
+  const val = c => (c.k === 'bbWidthPct' ? bbWidthDe(t) : t[c.k]) ?? '';
   const campo = c => `<div><label class="form-label">${c.label}</label>
-      <input class="form-control" id="${prefix}${c.id}" type="number" step="${c.step}" min="${c.min}"${c.max !== undefined ? ` max="${c.max}"` : ''} value="${t[c.k] ?? ''}" placeholder="${c.ph}"></div>`;
-  const tipo = t.tipoMercado || '';
+      <input class="form-control" id="${prefix}${c.id}" type="number" step="${c.step}"${c.min !== undefined ? ` min="${c.min}"` : ''}${c.max !== undefined ? ` max="${c.max}"` : ''} value="${val(c)}" placeholder="${c.ph}"></div>`;
+  const filas = [];
+  for (let i = 0; i < CTX_CAMPOS.length; i += 3) filas.push(`<div class="form-row g3">${CTX_CAMPOS.slice(i, i + 3).map(campo).join('')}</div>`);
+  const sel = (id, label, opciones, valor) => `<div><label class="form-label">${label}</label>
+      <select class="form-control" id="${prefix}${id}"><option value="">Sin registrar</option>${Object.entries(opciones).map(([k, l]) => `<option value="${k}" ${valor === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`;
   return `
-    <label class="form-label" style="margin-top:10px;display:block">Medidas de régimen — Data Window del script, 15 min (opcional)</label>
-    <div class="form-row g3">${REG_CAMPOS.slice(0, 3).map(campo).join('')}</div>
-    <div class="form-row g3">${REG_CAMPOS.slice(3).map(campo).join('')}</div>
-    <div class="form-row g2">
-      <div><label class="form-label">Tipo de mercado (tu lectura)</label>
-        <select class="form-control" id="${prefix}tipo">
-          <option value="">Sin clasificar</option>
-          ${Object.entries(TIPOS_MERCADO).map(([k, l]) => `<option value="${k}" ${tipo === k ? 'selected' : ''}>${l}</option>`).join('')}
-        </select></div>
+    ${prefix === 'f-ctx-'
+      ? `<div class="precios-bar"><span id="f-precios-estado">${textoEstadoPrecios()}</span>
+           <button class="btn" type="button" style="padding:4px 10px;font-size:11px" title="datos/spy_precios.json, el que crea: python3 scripts/spy_contexto.py actualizar" onclick="document.getElementById('f-precios-file').click()">Cargar precios de SPY…</button>
+           <input type="file" id="f-precios-file" accept=".json,application/json" style="display:none" onchange="cargarArchivoPrecios(this.files[0]); this.value = '';"></div>
+         <div id="f-ctx-calculo" class="ctx-calculo"></div>`
+      : `<div class="precios-bar"><span>${textoEstadoPrecios()}</span>
+           <button class="btn" type="button" style="padding:4px 10px;font-size:11px" onclick="calcularContextoEdicion()" title="Rellena los campos de contexto que estén vacíos con lo que se veía a la hora de entrada">Calcular desde el precio</button></div>
+         <div id="em-ctx-calculo" class="ctx-calculo"></div>`}
+    <label class="form-label" style="margin-top:10px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><span>Contexto al decidir — Data Window del script, 15 min (opcional)</span><span id="${prefix}completitud" style="font-weight:600"></span></label>
+    ${filas.join('')}
+    <div class="form-row g3">
+      ${sel('vela', 'Vela de 15 min al decidir', VELAS_ESTADO, t.velaEstado)}
+      ${sel('t1m', 'Tendencia 1 min', TENDENCIAS_1M, t.tendencia1m)}
+      <div><label class="form-label">Alineación 15 min / 1 min (calculada)</label>
+        <input class="form-control" id="${prefix}alin" type="text" readonly tabindex="-1" value="${etiquetaAlineacion(t.alineacion)}" placeholder="—"></div>
     </div>
-    <div style="font-size:11px;color:var(--muted);margin-bottom:8px">Léelos con el cursor en la vela de entrada. Si una serie aún no existe a esa hora (eficiencia antes de las 10:30, rango de apertura antes de las 10:00), déjala vacía.</div>`;
+    <div class="form-row g2">${sel('tipo', 'Tipo de mercado (tu lectura)', TIPOS_MERCADO, t.tipoMercado)}</div>
+    <div style="font-size:11px;color:var(--muted);margin-bottom:8px">Léelos con el cursor en la vela de la decisión. Si una serie aún no existe a esa hora (eficiencia antes de las 10:30, rango de apertura antes de las 10:00), déjala vacía.</div>`;
 }
 
-// Lee y valida los campos de régimen. Devuelve { valores } o { error }.
-function leerRegimen(prefix) {
+// Lee y valida el contexto. Devuelve { valores } o { error }.
+function leerContexto(prefix, tipo) {
   const out = {};
-  for (const c of REG_CAMPOS) {
+  for (const c of CTX_CAMPOS) {
     const raw = document.getElementById(prefix + c.id).value.trim();
     if (raw === '') { out[c.k] = null; continue; }
     const v = Number(raw);
-    if (!Number.isFinite(v) || v < c.min || (c.max !== undefined && v > c.max) || (c.entero && !Number.isInteger(v)))
-      return { error: `${c.label}: valor no válido${c.max !== undefined ? ` (entre ${c.min} y ${c.max})` : c.entero ? ' (entero desde 0)' : ' (desde 0)'}` };
+    if (!Number.isFinite(v) || (c.min !== undefined && v < c.min) || (c.max !== undefined && v > c.max) || (c.entero && !Number.isInteger(v)))
+      return { error: `${c.label}: valor no válido${c.max !== undefined ? ` (entre ${c.min} y ${c.max})` : c.entero ? ' (entero desde 0)' : c.min !== undefined ? ' (desde 0)' : ''}` };
     out[c.k] = v;
   }
-  out.tipoMercado = document.getElementById(prefix + 'tipo').value || '';
+  out.velaEstado  = document.getElementById(prefix + 'vela').value || null;
+  out.tendencia1m = document.getElementById(prefix + 't1m').value  || null;
+  out.alineacion  = alineacionDe(tipo, out.tendencia1m);
+  out.tipoMercado = document.getElementById(prefix + 'tipo').value || null;
   return { valores: out };
 }
+function completitudDe(valores) {
+  const llenos = claves => claves.filter(k => valores[k] !== null && valores[k] !== undefined).length;
+  return { nucleo: llenos(CTX_NUCLEO), totalNucleo: CTX_NUCLEO.length, regimen: llenos(REG_CAMPOS.map(c => c.k)), totalRegimen: REG_CAMPOS.length };
+}
+// Indicador «n de N campos de contexto completos». Informa, no bloquea.
+function actualizarCompletitud(prefix, tipo) {
+  const el = document.getElementById(prefix + 'completitud');
+  if (!el) return;
+  const r = leerContexto(prefix, tipo);
+  if (r.error) { el.textContent = 'revisa los valores'; el.style.color = 'var(--red)'; return; }
+  const c = completitudDe(r.valores);
+  el.textContent = `${c.nucleo} de ${c.totalNucleo} campos · régimen ${c.regimen} de ${c.totalRegimen}`;
+  el.style.color = c.nucleo === c.totalNucleo ? 'var(--green)' : 'var(--amber)';
+}
 
-function saveTrade() {
-  const ticker = document.getElementById('f-ticker').value.trim().toUpperCase();
-  const prima  = parseFloat(document.getElementById('f-prima').value);
-  if (!ticker) { notify('Ingresa el ticker'); return; }
-  if (!prima || prima <= 0) { notify('Ingresa la prima de entrada'); return; }
-  const reg = leerRegimen('f-reg-');
-  if (reg.error) { notify(reg.error); return; }
+/* ── C4: checklist evaluado o sin evaluar ──────────────────────────────────────────────────────────────────
+   Las 5 condiciones y su puntuación no cambian. Lo que cambia es cómo se guarda:
+   - Sin evaluar (no se miró): checklistEvaluado = false, score = null, checklistDetalle = null. Antes eso se
+     guardaba como 0/5 y en los informes parecía «evaluado y falló todo».
+   - Evaluado: el score sale de los interruptores y es de solo lectura, así que no pueden contradecirse. */
+const CHECKLIST_DETALLES = [
+  'Tendencia + sesgo VWAP confirmado (15 min)',
+  'Momentum intraday SPY sin extremos',
+  'IV SPY controlada (umbral calibrado)',
+  'Ventana válida SPY 0DTE',
+  'Días de cautela SPY — evaluar reducir size',
+];
+const CHK_UI = {
+  'f-chk-':  { lista:'#f-chk-lista',  dots:'#f-chk-dots',  texto:'#f-chk-texto'  },
+  'em-chk-': { lista:'#em-chk-lista', dots:'#em-chk-dots', texto:'#em-chk-texto' },
+};
+// Editor de checklist. En el modal de edición (conConservar) hay una tercera opción para los registros viejos,
+// cuya evaluación se desconoce: conservar lo guardado sin tocarlo.
+function checklistHtml(prefix, conConservar) {
+  const opciones = conConservar
+    ? '<option value="conservar">Sin cambios (conservar lo guardado)</option><option value="si">Evaluado (según los interruptores)</option><option value="no">Sin evaluar</option>'
+    : '<option value="no">Sin evaluar</option><option value="si">Evaluado (según los interruptores)</option>';
+  return `
+    <div class="form-row g2" style="align-items:end">
+      <div><label class="form-label">${conConservar ? 'Checklist al decidir' : '¿Revisaste el checklist antes de entrar?'}</label>
+        <select class="form-control" id="${prefix}eval" onchange="alCambiarEvaluado('${prefix}')">${opciones}</select></div>
+      <div><label class="form-label">Score (0–5) — calculado, solo lectura</label>
+        <input class="form-control" id="${prefix}score" type="text" readonly tabindex="-1"></div>
+    </div>
+    <div id="${prefix}lista">
+      ${CHECKLIST_LABELS.map((label, i) => `<div class="check-item">
+          <div><div class="check-label">${escEst(label)}</div><div class="check-detail">${CHECKLIST_DETALLES[i]}</div></div>
+          <div class="toggle" onclick="toggleCheck(this);alTocarChecklist('${prefix}')"></div>
+        </div>`).join('')}
+    </div>
+    <div class="score-display">
+      <div class="score-dots" id="${prefix}dots">${CHECKLIST_LABELS.map(() => '<div class="score-dot"></div>').join('')}</div>
+      <div class="score-text" id="${prefix}texto" style="color:var(--muted)">Sin evaluar</div>
+    </div>`;
+}
+function refrescarChecklist(prefix) {
+  const ui       = CHK_UI[prefix];
+  const evalSel  = document.getElementById(prefix + 'eval');
+  const estados  = [...document.querySelectorAll(ui.lista + ' .toggle')].map(t => t.classList.contains('on'));
+  const evaluado = evalSel.value === 'si';
+  const score    = estados.filter(Boolean).length;
+  const colors   = ['var(--muted)','var(--red)','var(--red)','var(--amber)','var(--blue)','var(--accent)'];
+  const textos   = ['0/5 — No operar','1/5 — No operar','2/5 — No operar','3/5 — Esperar','4/5 — Posible entrada','5/5 — Entrada válida ✓'];
+  document.querySelectorAll(ui.dots + ' .score-dot').forEach((d, i) => { d.style.background = evaluado && i < score ? colors[Math.max(1, score)] : 'var(--bg4)'; });
+  let texto = 'Sin evaluar', color = 'var(--muted)', soloLectura = 'Sin evaluar';
+  if (evaluado) { texto = textos[score]; color = colors[score]; soloLectura = score + '/5'; }
+  else if (evalSel.value === 'conservar') {
+    const guardado = numONulo(evalSel.dataset.score);
+    texto = guardado === null ? 'Se conserva lo guardado (sin score)' : `Se conserva lo guardado (score ${guardado}/5)`;
+    soloLectura = guardado === null ? '—' : guardado + '/5';
+  }
+  const txt = document.querySelector(ui.texto);
+  txt.textContent = texto; txt.style.color = color;
+  const ro = document.getElementById(prefix + 'score');
+  if (ro) ro.value = soloLectura;
+}
+function alTocarChecklist(prefix) {
+  document.getElementById(prefix + 'eval').value = 'si';
+  refrescarChecklist(prefix);
+}
+function alCambiarEvaluado(prefix) {
+  if (document.getElementById(prefix + 'eval').value === 'no')
+    document.querySelectorAll(CHK_UI[prefix].lista + ' .toggle').forEach(t => t.classList.remove('on'));
+  refrescarChecklist(prefix);
+}
+function apagarChecklist(prefix) {   // estado inicial del formulario: sin evaluar, interruptores apagados
+  document.getElementById(prefix + 'eval').value = 'no';
+  document.querySelectorAll(CHK_UI[prefix].lista + ' .toggle').forEach(t => t.classList.remove('on'));
+  refrescarChecklist(prefix);
+}
+function leerChecklist(prefix) {
+  const e = document.getElementById(prefix + 'eval').value;
+  if (e === 'conservar') return { conservar: true };
+  if (e !== 'si') return { conservar: false, evaluado: false, score: null, estados: null, texto: '' };
+  const { texto, estados, score } = buildChecklistNota(CHK_UI[prefix].lista);
+  return { conservar: false, evaluado: true, score, estados, texto };
+}
 
-  const estado    = document.getElementById('f-estado').value;
-  const primaOut  = estado!=='abierto' ? parseFloat(document.getElementById('f-prima-out').value)||null : null;
-  const contratos = parseInt(document.getElementById('f-contratos').value)||1;
-  const pnl       = primaOut !== null ? Math.round((primaOut - prima) * 100 * contratos) : null;
-  const scoreText = document.getElementById('f-score').value;
-  const hora      = document.getElementById('f-hora').value;
-  const horaOut   = document.getElementById('f-hora-out').value;
+/* ═══════════════════════════════════════════════════
+   CONTEXTO CALCULADO DESDE EL PRECIO DE SPY
+   El navegador no puede bajar los precios (la fuente no admite peticiones desde una página local): los baja
+   `python3 scripts/spy_contexto.py actualizar`, que deja datos/spy_precios.json. Ese archivo se carga aquí una vez
+   («Cargar precios de SPY…») y se guarda en este navegador. Con él, al importar el estado de cuenta de TOS o al
+   cambiar la fecha y la hora, los campos de contexto se rellenan solos para el instante de la decisión, con las
+   mismas fórmulas que el script y usando solo velas anteriores a ese instante.
+   - Lo tecleado a mano se respeta; lo calculado se recalcula si cambia la hora.
+   - Los campos calculados quedan anotados en `contextoCalculado` y se pueden corregir antes de guardar.
+═══════════════════════════════════════════════════ */
+const PRECIOS_KEY = 'ot_0dte_precios_spy';
+const PRECIOS_VERSION = 1;
+const PRECIOS_DIAS = 60;            // días de velas de 1 min que se guardan en el navegador
+const PRECIOS_ARRANQUE = 8;         // días de bolsa previos que necesitan los indicadores (igual que el script)
+const SESION_ABRE = 9 * 60 + 30, SESION_CIERRA = 16 * 60;    // sesión regular, en minutos
+const CTX_CLAVE_A_ID = { velaEstado: 'vela' };                // nombre del campo → sufijo del id de su input
+CTX_CAMPOS.forEach(c => { CTX_CLAVE_A_ID[c.k] = c.id; });
+const CTX_CALCULADOS = ['spyPrecioDecision', 'ema9', 'ema21', 'vwap', 'rsi', 'bbWidthPct', 'delta', 'regAtr', 'regAtrDiario', 'regGap', 'regRangoAp', 'regCruces', 'regEfic', 'velaEstado'];
+const CTX_DECIMALES = { spyPrecioDecision: 2, ema9: 2, ema21: 2, vwap: 2, rsi: 2, delta: 4 };   // el resto, 4 (igual que el script)
+// ids de los inputs que puede rellenar el cálculo: el delta vive fuera del bloque de contexto
+const CTX_INPUT = k => ({
+  delta:      { form: 'f-delta',      modal: 'em-delta' },
+  spyEntryPrice: { form: 'f-spy-entry', modal: 'em-spy-entry' },
+  spyExitPrice:  { form: 'f-spy-out',   modal: 'em-spy-out' },
+}[k] || { form: 'f-ctx-' + CTX_CLAVE_A_ID[k], modal: 'em-ctx-' + CTX_CLAVE_A_ID[k] });
 
-  // Estado final del checklist al momento de guardar (no acumulado por clic, así no se duplica).
-  const { texto: checklistTexto, estados: checklistEstados } = buildChecklistNota();
-  const notasManual = document.getElementById('f-notas').value.trim();
-  const notasFinal   = notasManual ? `${checklistTexto}\n\n${notasManual}` : checklistTexto;
+let preciosSpy = null;              // precios de este navegador (null si no los hay o aún no se han leído)
+let preciosLeidos = false;
+let ctxAuto = new Set();            // campos del formulario que rellenó la app: se recalculan si cambia la hora
+let ctxManual = new Set();          // campos que el usuario tecleó o vació: no se tocan
+let ctxCalc = null;                 // último cálculo del formulario: { ms, origen, calculadoEn, score, detalle }
+let emCalculo = null;               // lo rellenado en el modal de edición con «Calcular desde el precio»
 
-  const trade = {
-    id: uid(),
-    ticker, tipo: document.getElementById('f-tipo').value,
-    fecha: document.getElementById('f-fecha').value,
-    hora,  horaOut: estado!=='abierto' ? horaOut : null,
-    strike: parseFloat(document.getElementById('f-strike').value)||null,
-    delta:  parseFloat(document.getElementById('f-delta').value)||null,
-    prima, contratos,
+/* ── carga y guardado ── */
+const OFFSET_ET_POR_DIA = new Map();
+function offsetETmin(ms) {          // desfase Nueva York − UTC en minutos, por día UTC (solo cambia un domingo, sin mercado)
+  const clave = Math.floor(ms / 86400000);
+  let o = OFFSET_ET_POR_DIA.get(clave);
+  if (o === undefined) { o = offsetETms(ms); OFFSET_ET_POR_DIA.set(clave, o); }
+  return o;
+}
+// Un instante (segundos UTC) en reloj de Nueva York: { ms, dia, min }. `ms` cuenta milisegundos como si la hora de
+// Nueva York fuera UTC, que es cómodo para agrupar velas; no es un instante real.
+function localETde(seg) {
+  const ms = seg * 1000 + offsetETmin(seg * 1000) * 60000, d = new Date(ms);
+  return { ms, dia: `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`, min: d.getUTCHours() * 60 + d.getUTCMinutes() };
+}
+function diaETde(ms) {              // 'AAAA-MM-DD' en Nueva York de un instante real (ms UTC)
+  return new Date(ms + offsetETmin(ms) * 60000).toISOString().slice(0, 10);
+}
+function horaETSegundos(ms) {      // 'HH:MM:SS' en Nueva York de un instante real (ms UTC)
+  return new Date(ms + offsetETmin(ms) * 60000).toISOString().slice(11, 19);
+}
+
+// Del archivo a lo que necesita el cálculo: minutos de la sesión, velas de 15 min cerradas y velas diarias.
+function prepararPrecios(paquete) {
+  const M = [], grupos = new Map(), diaRango = new Map();
+  for (const f of paquete.minutos) {                      // vienen ordenadas por timestamp
+    const t = localETde(f[0]);
+    if (t.min < SESION_ABRE || t.min >= SESION_CIERRA) continue;      // solo sesión regular
+    const m = { ms: t.ms, dia: t.dia, min: t.min, o: f[1], h: f[2], l: f[3], c: f[4], v: f[5] || 0, i: M.length };
+    M.push(m);
+    const r = diaRango.get(t.dia);
+    if (r) r[1] = m.i + 1; else diaRango.set(t.dia, [m.i, m.i + 1]);
+    const k = t.dia + '|' + Math.floor((t.min - SESION_ABRE) / 15);
+    if (grupos.has(k)) grupos.get(k).push(m); else grupos.set(k, [m]);
+  }
+  const velaDe = (i0, i1, formacion) => {
+    const g = M.slice(i0, i1), m0 = g[0], iniMs = m0.ms - ((m0.min - SESION_ABRE) % 15) * 60000;
+    return { dia: m0.dia, iniMs, finMs: iniMs + 15 * 60000, i0, i1, n: g.length, formacion: !!formacion,
+             o: m0.o, h: Math.max(...g.map(b => b.h)), l: Math.min(...g.map(b => b.l)), c: g[g.length - 1].c };
+  };
+  const cerradas = [...grupos.values()].map(g => velaDe(g[0].i, g[g.length - 1].i + 1, false)).sort((a, b) => a.iniMs - b.iniMs);
+  const diarias = paquete.diarias.map(f => ({ dia: localETde(f[0]).dia, o: f[1], h: f[2], l: f[3], c: f[4] })).sort((a, b) => a.dia < b.dia ? -1 : 1);
+  return { fuente: paquete.fuente || 'SPY', actualizado: paquete.actualizado || null, velaDe, M, cerradas, diaRango,
+           dias: [...diaRango.keys()].sort(), diarias };
+}
+
+function preciosDeAlmacen() {       // lee del navegador la primera vez que se necesitan
+  if (preciosLeidos) return preciosSpy;
+  preciosLeidos = true;
+  try {
+    const guardado = JSON.parse(localStorage.getItem(PRECIOS_KEY) || 'null');
+    if (guardado && Array.isArray(guardado.minutos) && guardado.minutos.length) preciosSpy = prepararPrecios(guardado);
+  } catch (e) { console.error('Precios de SPY guardados:', e); }
+  return preciosSpy;
+}
+
+// Deja en el navegador los últimos días de velas. Devuelve cuántos días guardó (0 si el navegador no tuvo sitio).
+function guardarPrecios(paquete) {
+  for (const dias of [PRECIOS_DIAS, 30, 15]) {
+    const corte = Date.now() / 1000 - dias * 86400;
+    try {
+      localStorage.setItem(PRECIOS_KEY, JSON.stringify({ ...paquete, minutos: paquete.minutos.filter(f => f[0] >= corte) }));
+      return dias;
+    } catch (e) { /* sin sitio: se prueba con menos días */ }
+  }
+  return 0;
+}
+
+function cargarArchivoPrecios(file) {
+  if (!file) return;
+  const lector = new FileReader();
+  lector.onload = e => {
+    let paquete;
+    try {
+      paquete = JSON.parse(e.target.result);
+      if (!Array.isArray(paquete.minutos) || !paquete.minutos.length || !Array.isArray(paquete.diarias)) throw new Error('no trae velas de SPY');
+      prepararPrecios(paquete);                            // si viene mal formado, falla aquí y no se guarda nada
+    } catch (err) {
+      notify(`Ese archivo no sirve (${err.message}). Tiene que ser datos/spy_precios.json, el que crea «spy_contexto.py actualizar».`, 'red', 9000);
+      return;
+    }
+    preciosSpy = prepararPrecios(paquete);
+    preciosLeidos = true;
+    const dias = guardarPrecios(paquete);
+    // rango del archivo (todas las velas, tengan o no sesión): los extremos del paquete, no los días de bolsa
+    const primero = localETde(paquete.minutos[0][0]).dia, ultimo = localETde(paquete.minutos[paquete.minutos.length - 1][0]).dia;
+    notify(`Precios de SPY cargados: del ${fmtDate(primero)} al ${fmtDate(ultimo)}`
+           + (dias ? ` (guardados en este navegador${dias < PRECIOS_DIAS ? ', últimos ' + dias + ' días' : ''})` : ' (solo para esta sesión: el navegador no tuvo sitio)'), 'green', 7000);
+    actualizarFormulario();
+  };
+  lector.onerror = () => notify('No se pudo leer el archivo de precios', 'red');
+  lector.readAsText(file);
+}
+
+function textoEstadoPrecios() {
+  const P = preciosDeAlmacen();
+  return P ? `Precios de SPY cargados: del ${fmtDate(P.dias[0])} al ${fmtDate(P.dias[P.dias.length - 1])}.` : 'Sin precios de SPY cargados.';
+}
+
+/* ── indicadores: las mismas fórmulas que el script (y que Pine) ── */
+const mediaSpy = v => v.reduce((a, b) => a + b, 0) / v.length;
+function emaSpy(valores, n) {
+  const a = 2 / (n + 1), out = [];
+  let e = null;
+  for (const v of valores) { e = e === null ? v : a * v + (1 - a) * e; out.push(e); }
+  return out;
+}
+function rmaSpy(valores, n) {        // arranca con la media de los primeros n valores
+  const out = [], ini = [];
+  let s = null;
+  for (const v of valores) {
+    if (s === null) { ini.push(v); if (ini.length === n) s = mediaSpy(ini); } else s = (v + (n - 1) * s) / n;
+    out.push(s);
+  }
+  return out;
+}
+function rsiSpy(cierres, n = 14) {
+  const cambios = [];
+  for (let i = 1; i < cierres.length; i++) cambios.push(cierres[i] - cierres[i - 1]);
+  const sube = rmaSpy(cambios.map(x => Math.max(x, 0)), n), baja = rmaSpy(cambios.map(x => Math.max(-x, 0)), n), out = [null];
+  for (let k = 0; k < sube.length; k++) {
+    const u = sube[k], d = baja[k];
+    out.push(u === null || (u === 0 && d === 0) ? null : (d === 0 ? 100 : 100 - 100 / (1 + u / d)));
+  }
+  return out;
+}
+function smaSpy(valores, n) {
+  return valores.map((_, i) => {
+    if (i < n - 1) return null;
+    const v = valores.slice(i - n + 1, i + 1);
+    return v.some(x => x === null) ? null : mediaSpy(v);
+  });
+}
+// Bandas de Bollinger: ancho en % del medio, con desviación típica (la convención del Data Window), y si se expande.
+function bandasSpy(cierres, n = 20, mult = 2) {
+  const medio = [], ancho = [];
+  for (let i = 0; i < cierres.length; i++) {
+    if (i < n - 1) { medio.push(null); ancho.push(null); continue; }
+    const v = cierres.slice(i - n + 1, i + 1), m = mediaSpy(v);
+    medio.push(m);
+    ancho.push(2 * mult * Math.sqrt(mediaSpy(v.map(x => (x - m) * (x - m)))) / m * 100);
+  }
+  const promedio = smaSpy(ancho, 5);
+  return { ancho, expanding: ancho.map((a, i) => !!(i && a !== null && ancho[i - 1] !== null && promedio[i] !== null && a > ancho[i - 1] && a > promedio[i])) };
+}
+function atrSpy(velas, n = 14) {
+  const rango = velas.map((v, i) => i === 0 ? v.h - v.l : Math.max(v.h - v.l, Math.abs(v.h - velas[i - 1].c), Math.abs(v.l - velas[i - 1].c)));
+  return rmaSpy(rango, n);
+}
+const cruzaSpy = (a0, b0, a1, b1) => (a0 < b0 && a1 > b1) || (a0 > b0 && a1 < b1);
+
+function valoresSpyDe(c) {           // campos del registro, redondeados como el script
+  const n = (k, x) => (x === null || x === undefined) ? null : Number(x.toFixed(CTX_DECIMALES[k] || 4));
+  return { spyPrecioDecision: n('spyPrecioDecision', c.spy), ema9: n('ema9', c.ema9), ema21: n('ema21', c.ema21), vwap: n('vwap', c.vwap),
+           rsi: n('rsi', c.rsi), bbWidthPct: n('bbWidthPct', c.bbWidthPct), delta: n('delta', c.delta), regAtr: n('regAtr', c.atr),
+           regAtrDiario: n('regAtrDiario', c.atrDiario), regGap: n('regGap', c.gap), regRangoAp: n('regRangoAp', c.rangoAp),
+           regCruces: c.cruces, regEfic: n('regEfic', c.efic) };
+}
+// Delta estimado del contrato, con la regla del script (0.50 − distancia al strike en ATR × 0.12, acotado 0.10–0.95).
+// Es la aproximación del Data Window («Delta CALL/PUT estimado»), no el delta real de la cadena de TOS.
+function deltaEstimadoSpy(spy, atr, strike, tipo) {
+  if (spy === null || atr === null || !strike || atr <= 0) return null;
+  const dist = ((strike - spy) / atr) * (tipo === 'PUT' ? -1 : 1);
+  return Math.min(0.95, Math.max(0.10, 0.50 - dist * 0.12));
+}
+
+// Contexto tal como se veía en un instante (ms UTC): velas cerradas hasta ese momento + la vela en curso, hecha solo
+// con los minutos ya completados antes del instante. Devuelve { valores, score, detalle, enFormacion } o { motivo }.
+function contextoSpyEn(instanteMs, origen, extra) {
+  const P = preciosDeAlmacen();
+  if (!P) return { motivo: 'sin_precios' };
+  const dia = diaETde(instanteMs), pos = P.dias.indexOf(dia);
+  if (pos < 0) return { motivo: (dia < P.dias[0] || dia > P.dias[P.dias.length - 1]) ? 'fuera_de_rango' : 'sin_velas' };
+  if (pos < PRECIOS_ARRANQUE) return { motivo: 'poco_historico' };
+  const t = instanteMs + offsetETmin(instanteMs) * 60000;          // el instante en el mismo reloj que las velas
+  const min = Math.floor(t / 60000) % 1440;                        // minutos del día en Nueva York
+  if (min < SESION_ABRE) return { motivo: 'fuera_de_sesion' };     // antes de la apertura: todavía no hay velas de hoy
+  let fin = 0;                                                     // velas cerradas hasta el instante
+  while (fin < P.cerradas.length && P.cerradas[fin].finMs <= t) fin++;
+  const velas = P.cerradas.slice(0, fin);
+  const corte = t - (t % 60000);                                   // el minuto en curso no ha terminado: no cuenta
+  const rango = P.diaRango.get(dia);
+  const inicioVela = t - (t % 60000) - ((min - SESION_ABRE) % 15) * 60000;   // arranque de la vela de 15 min en curso
+  let i0 = -1, i1 = -1;
+  for (let i = rango[0]; i < rango[1]; i++) {
+    const b = P.M[i];
+    if (b.ms >= inicioVela && b.ms < corte) { if (i0 < 0) i0 = i; i1 = i + 1; }
+  }
+  if (i0 >= 0) velas.push(P.velaDe(i0, i1, true));
+  if (!velas.length || velas[velas.length - 1].dia !== dia) return { motivo: 'sin_velas_aun' };   // aún no hay ninguna vela de HOY (primeros segundos de la sesión)
+  const cierres = velas.map(v => v.c), i = velas.length - 1, actual = velas[i];
+  const e9 = emaSpy(cierres, 9), e21 = emaSpy(cierres, 21), r = rsiSpy(cierres, 14), bb = bandasSpy(cierres, 20, 2), a = atrSpy(velas, 14);
+  // VWAP de la sesión con las velas de 1 min (así lo calcula TradingView). `vw` trae solo las velas de hoy.
+  let hoy = 0;
+  while (i - hoy >= 0 && velas[i - hoy].dia === dia) hoy++;
+  const base = velas.length - hoy, vw = [];
+  let pv = 0, vv = 0;
+  for (let k = base; k < velas.length; k++) {
+    for (let j = velas[k].i0; j < velas[k].i1; j++) { const b = P.M[j]; pv += (b.h + b.l + b.c) / 3 * b.v; vv += b.v; }
+    vw.push(vv ? pv / vv : velas[k].c);
+  }
+  // ATR diario hasta ayer, cierre de ayer y apertura de hoy (la de la vela diaria, como el script)
+  const previas = P.diarias.filter(d => d.dia < dia);
+  const cierreAyer = previas.length ? previas[previas.length - 1].c : null;
+  const atrDiario = previas.length >= 15 ? atrSpy(previas, 14)[previas.length - 1] : null;
+  const deHoy = P.diarias.find(d => d.dia === dia);
+  const aperturaHoy = deHoy ? deHoy.o : P.M[rango[0]].o;
+  const gap = (cierreAyer !== null && atrDiario !== null) ? Math.abs(aperturaHoy - cierreAyer) / Math.max(atrDiario, 0.01) : null;
+  const minIni = v => Math.floor(v.iniMs / 60000) % 1440;
+  let rangoAp = null;                                               // de 9:30 a 10:00, disponible desde las 10:00
+  if (minIni(actual) >= 600 && atrDiario !== null) {
+    const franja = velas.slice(base).filter(v => minIni(v) < 600);
+    if (franja.length) rangoAp = (Math.max(...franja.map(v => v.h)) - Math.min(...franja.map(v => v.l))) / Math.max(atrDiario, 0.01);
+  }
+  let cruces = 0;                                                   // cruces del precio sobre el VWAP hoy (la primera vela del día no cuenta)
+  for (let k = base + 1; k < velas.length; k++) if (cruzaSpy(cierres[k - 1], vw[k - 1 - base], cierres[k], vw[k - base])) cruces++;
+  let efic = null;                                                  // movimiento neto ÷ recorrido de las últimas 4 velas, si hoy hay más de 4
+  if (hoy > 4 && i >= 4) {
+    let ruta = 0;
+    for (let k = i - 3; k <= i; k++) ruta += Math.abs(cierres[k] - cierres[k - 1]);
+    if (ruta > 0) efic = Math.abs(cierres[i] - cierres[i - 4]) / ruta;
+  }
+  const vwActual = vw[vw.length - 1], ancho = bb.ancho[i];
+  const detalle = [
+    (e9[i] > e21[i] && cierres[i] > vwActual) || (e9[i] < e21[i] && cierres[i] < vwActual),
+    r[i] !== null && r[i] >= 35 && r[i] <= 70,
+    ancho !== null && ancho < 3.5 && !bb.expanding[i],
+    585 <= minIni(actual) && minIni(actual) <= 690,                 // ventana 9:45–11:30
+    ![1, 3, 5].includes(new Date(actual.iniMs).getUTCDay()),        // lunes, miércoles (FOMC) ni viernes
+  ];
+  const e = extra || {};
+  return { valores: valoresSpyDe({ spy: cierres[i], ema9: e9[i], ema21: e21[i], vwap: vwActual, rsi: r[i], bbWidthPct: ancho,
+                                   delta: deltaEstimadoSpy(cierres[i], a[i], e.strike, e.tipo),
+                                   atr: a[i], atrDiario, gap, rangoAp, cruces, efic }),
+           score: detalle.filter(Boolean).length, detalle, enFormacion: !!actual.formacion, minutosEnVela: actual.n };
+}
+
+function mensajePrecios(motivo, ms) {
+  const dia = fmtDate(diaETde(ms));
+  if (motivo === 'fuera_de_rango') return `El ${dia} está fuera de los precios cargados (del ${fmtDate(preciosSpy.dias[0])} al ${fmtDate(preciosSpy.dias[preciosSpy.dias.length - 1])}). Para fechas anteriores usa spy_contexto.py calcular.`;
+  if (motivo === 'sin_velas') return `No hay velas de SPY el ${dia} (día sin mercado).`;
+  if (motivo === 'sin_velas_aun') return `A las ${horaETSegundos(ms)} todavía no hay ningún minuto completo de SPY hoy (la sesión abre a las 9:30).`;
+  if (motivo === 'poco_historico') return `Faltan días de histórico antes del ${dia}: los indicadores necesitan ${PRECIOS_ARRANQUE} días de bolsa previos.`;
+  if (motivo === 'fuera_de_sesion') return `El ${dia} a esa hora está fuera de la sesión regular (9:30–16:00 ET).`;
+  return 'No se pudo calcular el contexto.';
+}
+const textoCalculo = (ms, origen, c) => `Calculado para el ${fmtIsoETSegundos(isoET(ms)).replace(' ', ' a las ')}${origen === 'horaOrden' ? ' (hora de la orden)' : ''} · vela ${c.enFormacion ? 'en formación' : 'cerrada'} · score del script: ${c.score}/5.`;
+
+// Precio de SPY para una hora de salida: el cierre del minuto que contiene ese instante (los trades de prueba
+// del esquema 2 no se calculan aquí: es un campo de resultado, no de decisión, así que usar el minuto completo
+// no mete información del futuro). null si no hay velas de ese día.
+function precioSalida(fecha, horaOut, exacta) {
+  const P = preciosDeAlmacen();
+  if (!P || !fecha || !horaOut) return null;
+  let ms = msDeHoraET(fecha, String(horaOut).slice(0, 5));
+  const m = /^([0-9]{1,2}):([0-9]{2}):([0-9]{2})$/.exec(String(exacta || ''));   // horaOutExacta de TOS, con segundos
+  if (m && `${m[1]}:${m[2]}` === String(horaOut).slice(0, 5)) ms += Number(m[3]) * 1000;
+  if (!Number.isFinite(ms)) return null;
+  const dia = diaETde(ms), rango = P.diaRango.get(dia);
+  if (!rango) return null;
+  const msLocal = ms + offsetETmin(ms) * 60000;
+  let elegido = null;
+  for (let i = rango[0]; i < rango[1]; i++) { const b = P.M[i]; if (b.ms <= msLocal) elegido = b; else break; }
+  return elegido ? elegido.c : null;
+}
+
+/* ── formulario «Nuevo Trade» ── */
+function instanteFormulario() {     // { ms, origen } del momento de la decisión según el formulario
+  const fecha = document.getElementById('f-fecha').value, hora = document.getElementById('f-hora').value;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || !/^\d{1,2}:\d{2}$/.test(hora)) return null;
+  let ms = msDeHoraET(fecha, hora), origen = 'hora';
+  const orden = tosCargado && tosCargado.fecha === fecha && String(tosCargado.hora).slice(0, 5) === hora ? String(tosCargado.horaOrden || '') : '';
+  const m = /^(\d{1,2}):(\d{2}):(\d{2})$/.exec(orden);
+  if (m) { ms += Number(m[3]) * 1000; origen = 'horaOrden'; }        // lo que trajo TOS: cuándo se colocó la orden
+  return Number.isFinite(ms) ? { ms, origen } : null;
+}
+
+function valorCalculado(k, c) { return k === 'velaEstado' ? (c.enFormacion ? 'en_formacion' : 'cerrada') : c.valores[k]; }
+
+function vaciarCalculados() {       // sin cálculo válido, lo que había puesto la app ya no sirve
+  ctxAuto.forEach(k => {
+    const input = document.getElementById(CTX_INPUT(k).form);
+    if (input) { input.value = ''; input.classList.remove('calculado'); }
+  });
+  ctxAuto.clear();
+}
+
+function marcarContextoManual(id) {      // el usuario tocó un campo que la app puede calcular: deja de ser «calculado»
+  const clave = Object.keys(CTX_CLAVE_A_ID).find(k => id === 'f-ctx-' + CTX_CLAVE_A_ID[k]) || (id === 'f-delta' ? 'delta' : null);
+  if (!clave || !CTX_CALCULADOS.includes(clave)) return;
+  ctxAuto.delete(clave);
+  ctxManual.add(clave);
+  const input = document.getElementById(id);
+  if (input) input.classList.remove('calculado');
+}
+
+function autocompletarContexto() {
+  const g = id => document.getElementById(id);
+  const caja = g('f-ctx-calculo');
+  if (!caja) return;                                        // el formulario aún no está pintado
+  const estado = document.getElementById('f-precios-estado');
+  if (estado) estado.textContent = textoEstadoPrecios();
+  const inst = instanteFormulario();
+  ctxCalc = null;
+  caja.className = 'ctx-calculo';
+  if (!inst) { vaciarCalculados(); caja.textContent = ''; return; }
+  if (!preciosDeAlmacen()) { vaciarCalculados(); caja.textContent = 'Con los precios de SPY cargados, el contexto se rellena solo para la fecha y la hora del trade.'; return; }
+  const c = contextoSpyEn(inst.ms, inst.origen, { strike: numONulo(g('f-strike').value), tipo: g('f-tipo').value });
+  if (!c.valores) { vaciarCalculados(); caja.textContent = mensajePrecios(c.motivo, inst.ms); return; }
+  ctxCalc = { ms: inst.ms, origen: inst.origen, calculadoEn: Date.now(), score: c.score, detalle: c.detalle };
+  const rellenar = (k, input, v) => {
+    if (!input || ctxManual.has(k)) return;                 // lo tecleado a mano se respeta
+    if (input.value !== '' && !ctxAuto.has(k)) return;      // ya había un valor que no puso la app
+    input.value = (v === null || v === undefined) ? '' : String(v);
+    if (v === null || v === undefined) ctxAuto.delete(k); else ctxAuto.add(k);
+    input.classList.toggle('calculado', ctxAuto.has(k));
+  };
+  CTX_CALCULADOS.forEach(k => rellenar(k, document.getElementById(CTX_INPUT(k).form), valorCalculado(k, c)));
+  // los precios de SPY de ejecución: al entrar es el mismo instante que «SPY al decidir»; al salir, el minuto del cierre
+  const est = g('f-estado').value;
+  if (est !== 'no_tomada') rellenar('spyEntryPrice', g('f-spy-entry'), c.valores.spyPrecioDecision);
+  if (est !== 'abierto' && est !== 'no_tomada') rellenar('spyExitPrice', g('f-spy-out'), precioSalida(g('f-fecha').value, g('f-hora-out').value));
+  caja.className = 'ctx-calculo ok';
+  caja.textContent = textoCalculo(inst.ms, inst.origen, c) + (ctxManual.size ? ` ${ctxManual.size} campo${ctxManual.size > 1 ? 's' : ''} tecreado${ctxManual.size > 1 ? 's' : ''} a mano se respetan.` : ' En verde lo calculado; puedes corregirlo.');
+}
+
+// Lo que va al registro al guardar: trazabilidad de los campos que la app rellenó y el score del script.
+function contextoCalculadoForm() {
+  const g = id => document.getElementById(id);
+  const conValor = k => CTX_CALCULADOS.includes(k) ? (k === 'velaEstado' ? g('f-ctx-vela').value !== '' : numONulo(document.getElementById(CTX_INPUT(k).form).value) !== null) : true;
+  const campos = [...ctxAuto].filter(conValor).concat('scoreScript', 'checklistScript').sort();
+  return { scoreScript: ctxCalc.score, checklistScript: ctxCalc.detalle,
+           contextoCalculado: { fuente: preciosSpy.fuente, version: PRECIOS_VERSION, calculadoEn: isoET(ctxCalc.calculadoEn),
+                                instante: isoET(ctxCalc.ms), instanteOrigen: ctxCalc.origen, campos } };
+}
+
+/* ── modal de edición: rellena solo los campos de contexto que están vacíos ── */
+function instanteEdicion(t, g) {
+  const fecha = g('em-fecha').value, hora = g('em-hora').value;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || !/^\d{1,2}:\d{2}$/.test(hora)) return null;
+  let ms = msDeHoraET(fecha, hora), origen = 'hora';
+  const orden = String(t.horaOrden || '');
+  if (orden.slice(0, 5) === hora && /^(\d{1,2}):(\d{2}):(\d{2})$/.test(orden)) { ms += Number(orden.slice(6)) * 1000; origen = 'horaOrden'; }
+  return Number.isFinite(ms) ? { ms, origen } : null;
+}
+
+function rellenarEdicion(inst) {
+  const t = trades.find(x => x.id === editingId), g = id => document.getElementById(id);
+  const c = contextoSpyEn(inst.ms, inst.origen, { strike: t.strike, tipo: t.tipo });
+  if (!c.valores) { emCalculo = null; return mensajePrecios(c.motivo, inst.ms); }
+  const puestos = [];
+  const puestoEn = (k, input, v) => {
+    if (!input || (input.value !== '' && !(emCalculo && emCalculo.campos.includes(k)))) return;   // solo los vacíos, o los que ya puso este botón
+    input.value = (v === null || v === undefined) ? '' : String(v);
+    input.classList.toggle('calculado', v !== null && v !== undefined);
+    if (v !== null && v !== undefined) puestos.push(k);
+  };
+  CTX_CALCULADOS.forEach(k => puestoEn(k, g(CTX_INPUT(k).modal), valorCalculado(k, c)));
+  if (!esNoTomada(t)) {
+    puestoEn('spyEntryPrice', g('em-spy-entry'), c.valores.spyPrecioDecision);
+    if (t.estado !== 'abierto') puestoEn('spyExitPrice', g('em-spy-out'), precioSalida(g('em-fecha').value, g('em-hora-out').value, t.horaOutExacta));
+    emCalcMfe(t.tipo, t.prima, t.contratos || 1);      // la MFE depende del precio de entrada: recalcularla
+  }
+  const conScore = t.scoreScript === null || t.scoreScript === undefined;     // el score del script solo si el registro no lo tiene
+  emCalculo = { ms: inst.ms, origen: inst.origen, calculadoEn: Date.now(), campos: puestos, ...(conScore ? { score: c.score, detalle: c.detalle } : {}) };
+  return textoCalculo(inst.ms, inst.origen, c) + ` Campos rellenados: ${puestos.length}.`;
+}
+
+function calcularContextoEdicion() {
+  const caja = document.getElementById('em-ctx-calculo'), g = id => document.getElementById(id);
+  if (!caja) return;
+  caja.className = 'ctx-calculo';
+  if (!preciosDeAlmacen()) { caja.textContent = 'Sin precios de SPY cargados: hazlo en Nuevo Trade con «Cargar precios de SPY…».'; return; }
+  const inst = instanteEdicion(trades.find(x => x.id === editingId), g);
+  if (!inst) { caja.textContent = 'Pon la fecha y la hora de entrada.'; return; }
+  const texto = rellenarEdicion(inst);
+  caja.textContent = texto;
+  caja.className = 'ctx-calculo' + (/^Calculado/.test(texto) ? ' ok' : '');
+}
+
+// Trazabilidad de lo rellenado en el modal, para guardar con el registro (o null si no se rellenó nada).
+function contextoCalculadoEdicion(t, g) {
+  if (!emCalculo || !emCalculo.campos.length || !preciosSpy) return null;
+  const campos = emCalculo.campos.filter(k => {
+    if (k === 'velaEstado') return g('em-ctx-vela').value !== '';
+    if (k === 'spyEntryPrice') return numONulo(g('em-spy-entry').value) !== null;
+    if (k === 'spyExitPrice') return numONulo(g('em-spy-out').value) !== null;
+    return numONulo(g('em-ctx-' + CTX_CLAVE_A_ID[k]).value) !== null;
+  });
+  if (!campos.length) return null;
+  const previo = t.contextoCalculado && t.contextoCalculado.instante === isoET(emCalculo.ms) ? t.contextoCalculado : null;
+  // el score del script y su detalle también los rellenó este cálculo: van en la lista de campos
+  const conScore = emCalculo.score !== undefined && (t.scoreScript === null || t.scoreScript === undefined);
+  const camposFinal = [...new Set([...(previo ? previo.campos : []), ...campos, ...(conScore ? ['scoreScript', 'checklistScript'] : [])])].sort();
+  return { calculadoEn: emCalculo.calculadoEn, origen: emCalculo.origen, score: emCalculo.score, detalle: emCalculo.detalle,
+           registro: { fuente: preciosSpy.fuente, version: PRECIOS_VERSION, calculadoEn: isoET(emCalculo.calculadoEn), instante: isoET(emCalculo.ms),
+                       instanteOrigen: emCalculo.origen, campos: camposFinal } };
+}
+
+/* ── C10: validaciones ─────────────────────────────────────────────────────────────────────────────────────
+   erroresDe bloquea el guardado (datos incoherentes o imprescindibles); avisosDe solo avisa. */
+// Con soloIncoherencias = true se omiten los campos obligatorios aún vacíos: es lo que se muestra mientras se escribe,
+// para no señalar un formulario recién abierto. Al guardar se aplican todos.
+function erroresDe(d, soloIncoherencias = false) {
+  const errores = [];
+  if (!soloIncoherencias) {
+    if (!d.ticker) errores.push('Ingresa el ticker');
+    if (!d.fecha)  errores.push('Ingresa la fecha de entrada');
+    if (!d.hora)   errores.push('Ingresa la hora de entrada (ET)');
+    if (d.decision === 'no_tomada') {
+      if (!d.motivoNoTomada) errores.push('Elige el motivo por el que no se tomó la señal');
+      else if (d.motivoNoTomada === 'otro' && !d.motivoNoTomadaTexto) errores.push('Describe el motivo (elegiste «Otro»)');
+      return errores;
+    }
+    if (d.prima === null || d.prima === undefined || !(d.prima > 0)) errores.push('Ingresa la prima de entrada (mayor que 0)');
+  }
+  const entrada = minutosDeHora(d.hora), salida = minutosDeHora(d.horaOut);
+  if (d.decision !== 'no_tomada' && d.estado !== 'abierto' && entrada !== null && salida !== null && salida < entrada)
+    errores.push(`La hora de cierre (${d.horaOut}) es anterior a la de entrada (${d.hora}). Corrígela para guardar.`);
+  return errores;
+}
+function avisosDe(d, idExcluido) {
+  const avisos   = [];
+  const otros    = trades.filter(t => t.id !== idExcluido);
+  const noTomada = d.decision === 'no_tomada';
+  const num      = v => { const n = Number(v); return (v === null || v === undefined || v === '' || !Number.isFinite(n)) ? null : n; };
+  const duplicados = otros.filter(t => esNoTomada(t) === noTomada && t.fecha === d.fecha && t.hora === d.hora
+    && (t.tipo || null) === (d.tipo || null) && num(t.strike) === num(d.strike) && num(t.prima) === num(d.prima));
+  if (duplicados.length) avisos.push({ codigo: 'posible_duplicado', texto: `Posible duplicado: mismo día, hora, tipo, strike y prima que otro registro (${duplicados.map(t => t.id).join(', ')})` });
+  if (noTomada) return avisos;
+  const entrada = minutosDeHora(d.hora);
+  if (entrada !== null && (entrada < VENTANA_OPEN || entrada > VENTANA_CLOSE)) avisos.push({ codigo: 'entrada_fuera_ventana', texto: `Entrada a las ${d.hora} ET, fuera de la ventana 9:45–11:30` });
+  const mismoDia = otros.filter(t => !esNoTomada(t) && t.fecha === d.fecha);
+  if (mismoDia.length) avisos.push({ codigo: 'otro_trade_mismo_dia', texto: `Ya hay ${mismoDia.length === 1 ? 'otro trade tomado' : mismoDia.length + ' trades tomados'} el ${fmtDate(d.fecha)} (regla: 1 por día)` });
+  if (d.delta !== null && (d.delta < 0.45 || d.delta > 0.50)) avisos.push({ codigo: 'delta_fuera_rango', texto: `Delta ${d.delta} fuera del rango 0.45–0.50` });
+  if (d.direccion === 'corto') avisos.push({ codigo: 'posicion_corta', texto: 'Venta de la opción (posición corta): fuera de la estrategia de compra. El P&L se calcula con el signo invertido.' });
+  if (d.prima !== null && (d.prima < PRIMA_MIN || d.prima > PRIMA_MAX)) avisos.push({ codigo: 'prima_fuera_rango', texto: `Prima ${d.prima} fuera del rango $${PRIMA_MIN.toFixed(2)}–$${PRIMA_MAX.toFixed(2)}` });
+  const faltan = [];   // C3: al cerrar un trade tomado se avisa si falta alguno de los dos precios
+  if (d.estado !== 'abierto' && d.spyEntryPrice === null) faltan.push('al entrar');
+  if (d.estado !== 'abierto' && d.spyExitPrice === null) faltan.push('al salir');
+  if (faltan.length) avisos.push({ codigo: 'falta_precio_spy', texto: `Falta el precio de SPY ${faltan.join(' y ')}: ` + (preciosDeAlmacen() ? 'ponlo a mano (no se pudo calcular con los precios cargados).' : 'carga los precios de SPY o ponlo a mano.') });
+  return avisos;
+}
+// errores = impiden guardar (se ven en vivo para corregirlos antes de pulsar Guardar); avisos = solo informan.
+function renderAvisos(idContenedor, avisos, errores = []) {
+  const el = document.getElementById(idContenedor);
+  if (!el) return;
+  el.innerHTML = (errores.length || avisos.length)
+    ? `<div class="avisos">${errores.map(e => `<div style="color:var(--red)">⛔ ${escEst(e)}</div>`).join('')}${avisos.map(a => `<div>⚠ ${escEst(a.texto)}</div>`).join('')}</div>`
+    : '';
+}
+// Texto de la notificación al guardar: qué se guardó, cuánto contexto trae y los avisos (que no bloquearon).
+function resumenGuardado(d, avisos) {
+  const base = d.decision === 'no_tomada' ? 'Decisión no tomada guardada ✓' : (d.modo === 'real' ? 'Trade REAL guardado ✓' : 'Trade guardado ✓');
+  const c = completitudDe(d);
+  return [base, `contexto ${c.nucleo} de ${c.totalNucleo}`, ...avisos.map(a => '⚠ ' + a.texto)].join(' · ');
+}
+
+/* ── Formulario «Nuevo Trade»: estado y lectura ───────────────────────────────────────────────────────────── */
+let primaOutTocada = false;   // C6: el usuario escribió la prima de salida → lo que hay en el campo no es el valor sugerido
+let origenManual   = false;   // C5: el usuario eligió el origen → no se vuelve a proponer al cambiar fecha u hora
+let tosCargado     = null;    // C5/C6: trade del CSV de TOS con el que se rellenó el formulario
+
+// Valor de prima de salida que el formulario sugiere (±30 %). null si el estado no tiene sugerencia o no hay prima.
+function primaOutSugerida() {
+  const p = numONulo(document.getElementById('f-prima').value);
+  const estado = document.getElementById('f-estado').value;
+  if (p === null) return null;
+  const signo = signoDireccion(document.getElementById('f-direccion').value === 'corto');   // en una venta se gana cuando la prima baja
+  if (estado === 'ganancia') return (p * (1 + TP_DEFAULT * signo)).toFixed(2);
+  if (estado === 'perdida')  return (p * (1 - SL_DEFAULT * signo)).toFixed(2);
+  return null;
+}
+function actualizarPrimaOutHint() {
+  const el = document.getElementById('f-prima-out-hint');
+  if (!el) return;
+  const sugerida = primaOutSugerida();
+  const sugeridaSinTocar = !primaOutTocada && sugerida !== null && numONulo(document.getElementById('f-prima-out').value) === Number(sugerida);
+  el.innerHTML = sugeridaSinTocar ? '<span style="color:var(--amber)">Valor sugerido (±30 %). Pon el precio real de salida; si se guarda así queda marcado como autocompletado.</span>' : '';
+}
+function actualizarEtiquetaGuardar(noTomada) {
+  const sb = document.getElementById('btn-save-trade');
+  if (!sb) return;
+  sb.textContent = noTomada ? 'Guardar decisión no tomada →' : (modoNuevo === 'real' ? 'Guardar trade REAL →' : 'Guardar trade →');
+}
+function proponerOrigenForm() {
+  document.getElementById('f-origen').value = proponerOrigen(document.getElementById('f-fecha').value, document.getElementById('f-hora').value);
+}
+// Al cambiar compra/venta se recalcula lo que depende del signo: prima sugerida, vista previa del P&L y niveles OCO.
+function cambiarDireccion() {
+  if (!primaOutTocada) { const s = primaOutSugerida(); if (s !== null) document.getElementById('f-prima-out').value = s; }
+  calcResultado(); calcOCOInline(); actualizarFormulario();
+}
+function copiarPrecioDecision() {
+  const v = document.getElementById('f-ctx-spy').value;
+  if (v !== '') document.getElementById('f-spy-entry').value = v;
+  actualizarFormulario();
+}
+function mismoTradeQueFormulario(tos, d) {
+  return !!tos && tos.ticker === d.ticker && tos.tipo === d.tipo && tos.fecha === d.fecha && String(tos.hora).slice(0, 5) === d.hora
+    && numONulo(tos.strike) === d.strike && tos.prima === d.prima;
+}
+
+// Lo que se ve al escribir: visibilidad por estado, alineación calculada, completitud y avisos. No valida ni bloquea.
+function actualizarFormulario() {
+  const g = id => document.getElementById(id);
+  if (!g('f-contexto-block') || !g('f-contexto-block').firstElementChild) return;   // aún no se ha pintado el contexto
+  autocompletarContexto();                                  // rellena el contexto si hay precios de SPY cargados
+  const noTomada = g('f-estado').value === 'no_tomada';
+  actualizarEtiquetaGuardar(noTomada);
+  g('f-prueba-fila').style.display = noTomada ? 'none' : 'flex';
+  g('f-prueba-motivo-fila').style.display = g('f-prueba').checked ? 'block' : 'none';
+  g('f-motivo-otro-fila').style.display = noTomada && g('f-motivo-no-tomada').value === 'otro' ? 'block' : 'none';
+  g('f-prima-nota').textContent = noTomada ? '(opcional: la prima que veías)' : '';
+  const tipo = g('f-tipo').value;
+  g('f-ctx-alin').value = etiquetaAlineacion(alineacionDe(tipo, g('f-ctx-t1m').value));
+  actualizarPrimaOutHint();
+  actualizarCompletitud('f-ctx-', tipo);
+  const leido = leerDatosForm();
+  if (leido.error) { renderAvisos('f-avisos', [], [leido.error]); return; }
+  renderAvisos('f-avisos', avisosDe(leido.datos, null), erroresDe(leido.datos, true));
+}
+
+// Lee todo el formulario. Devuelve { datos, notas } o { error } si un valor de contexto no es válido.
+function leerDatosForm() {
+  const g = id => document.getElementById(id);
+  const tipo      = g('f-tipo').value;
+  const estado    = g('f-estado').value;
+  const noTomada  = estado === 'no_tomada';
+  const cerrado   = !noTomada && estado !== 'abierto';
+  const ctx = leerContexto('f-ctx-', tipo);
+  if (ctx.error) return { error: ctx.error };
+  const ticker    = g('f-ticker').value.trim().toUpperCase();
+  const prima     = numONulo(g('f-prima').value);
+  const contratos = parseInt(g('f-contratos').value) || 1;
+  const primaOut  = cerrado ? numONulo(g('f-prima-out').value) : null;
+  const sugerida  = primaOutSugerida();
+  const chk       = leerChecklist('f-chk-');
+  const esPrueba  = !noTomada && g('f-prueba').checked;
+  const fecha     = g('f-fecha').value, hora = g('f-hora').value, strike = numONulo(g('f-strike').value);
+  const deTos     = mismoTradeQueFormulario(tosCargado, { ticker, tipo, fecha, hora, strike, prima });
+  const corto     = g('f-direccion').value === 'corto';
+  const pnl       = pnlDe(prima, primaOut, contratos, corto);
+  const datos = {
+    decision:            noTomada ? 'no_tomada' : 'tomada',
+    motivoNoTomada:      noTomada ? (g('f-motivo-no-tomada').value || null) : null,
+    motivoNoTomadaTexto: noTomada && g('f-motivo-no-tomada').value === 'otro' ? g('f-motivo-otro').value.trim() : null,
+    ticker, tipo, fecha, hora,
+    origen: g('f-origen').value,
+    direccion: corto ? 'corto' : 'largo',   // compra (largo) o venta (corto) de la opción
+    // contexto que la app calculó desde el precio de SPY: el score del script y la trazabilidad de los campos rellenados
+    ...(ctxCalc ? (ctxAuto.size ? contextoCalculadoForm() : { scoreScript: ctxCalc.score, checklistScript: ctxCalc.detalle }) : {}),
+    ...(deTos ? tosCamposRegistro(tosCargado, pnl) : {}),   // lo que trajo el estado de cuenta de TOS, en campos propios
+    ...ctx.valores,
+    checklistEvaluado: chk.evaluado, score: chk.score, checklistDetalle: chk.estados,
+    strike, delta: numONulo(g('f-delta').value), prima, contratos,
     modo: modoNuevo,
     versionEstrategia: estrategia.version,
-    primaRef: parseFloat(document.getElementById('f-prima-ref').value)||null,
-    spyExitPrice: estado!=='abierto' ? (parseFloat(document.getElementById('f-spy-out').value)||null) : null,
-    ...reg.valores,
-    iv:    parseFloat(document.getElementById('f-iv').value)||null,
-    rsi:   parseFloat(document.getElementById('f-rsi').value)||null,
-    score: parseInt(scoreText[0]),
-    checklistDetalle: checklistEstados,
-    notas: notasFinal,
-    esPrueba: document.getElementById('f-prueba').checked,
-    capturas: {},
-    estado, primaOut, pnl,
+    primaRef: numONulo(g('f-prima-ref').value),
+    spyEntryPrice: noTomada ? null : numONulo(g('f-spy-entry').value),           // C3
+    spyExitPrice:  cerrado ? numONulo(g('f-spy-out').value) : null,
+    estado, horaOut: cerrado ? g('f-hora-out').value : null, primaOut,
+    motivoSalida: cerrado ? (g('f-motivo-salida').value || null) : null,         // C6
+    primaSalidaAutocompletada: cerrado && !primaOutTocada && sugerida !== null && primaOut === Number(sugerida),   // C6
+    pnl,
+    esPrueba,
   };
+  const notasManual = g('f-notas').value.trim();
+  return { datos, notas: [chk.texto, notasManual].filter(Boolean).join('\n\n') };
+}
 
-  trades.push(trade);
+/* ═══════════════════════════════════════════════════
+   SAVE TRADE
+═══════════════════════════════════════════════════ */
+function saveTrade() {
+  const leido = leerDatosForm();
+  if (leido.error) { notify(leido.error, 'red'); return; }
+  const d = leido.datos;
+  const errores = erroresDe(d);
+  if (errores.length) { notify(errores[0], 'red'); return; }
+  const avisos = avisosDe(d, null);
+  const ahora  = isoET(Date.now());
+  // C7: la marca de prueba queda fechada y dice si el trade ya tenía resultado cuando se marcó.
+  const marcado = d.esPrueba ? { marcadoPruebaEn: ahora, marcadoPruebaConResultado: d.estado !== 'abierto' || d.primaOut !== null,
+                                  motivoPrueba: document.getElementById('f-prueba-motivo').value.trim() || null }
+                             : { marcadoPruebaEn: null, marcadoPruebaConResultado: null, motivoPrueba: null };
+  trades.push({
+    id: uid(),
+    esquema: ESQUEMA_ACTUAL,          // C8: versión del esquema con que se creó
+    ...d,
+    ...marcado,
+    creadoEn: ahora,                  // C5
+    editadoEn: null,
+    zonaHoraria: ZONA_HORARIA,
+    notas: leido.notas,
+    capturas: {},
+  });
   save();
-  notify(modoNuevo === 'real' ? 'Trade REAL guardado ✓' : 'Trade guardado ✓', 'green');
+  notify(resumenGuardado(d, avisos), avisos.length ? 'amber' : 'green', avisos.length ? 9000 : 2800);
   resetForm();
   navigate('historial');
 }
 
 function resetForm() {
-  ['f-ticker','f-strike','f-delta','f-prima','f-prima-ref','f-iv','f-rsi','f-notas','f-prima-out','f-spy-out'].forEach(id => {
+  ['f-ticker','f-strike','f-delta','f-prima','f-prima-ref','f-notas','f-prima-out','f-spy-out','f-spy-entry','f-motivo-otro','f-prueba-motivo'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
   document.getElementById('f-tipo').value      = 'CALL';
+  document.getElementById('f-direccion').value = 'largo';
   document.getElementById('f-estado').value    = 'abierto';
   document.getElementById('f-contratos').value = '1';
   document.getElementById('f-ticker').value    = 'SPY';
-  document.getElementById('f-score').value    = '5 — Entrada válida';
   document.getElementById('f-prueba').checked  = false;
-  document.getElementById('f-regimen-block').innerHTML = regimenHtml('f-reg-', {});
-  document.getElementById('cierre-fields').style.display = 'none';
+  document.getElementById('f-motivo-no-tomada').value = '';
+  document.getElementById('f-contexto-block').innerHTML = contextoHtml('f-ctx-', {});
+  ctxAuto.clear(); ctxManual.clear(); ctxCalc = null;   // el bloque de contexto se pintó de nuevo: nada está calculado
   document.getElementById('f-oco-preview').innerHTML = '';
   document.getElementById('resultado-calc').innerHTML = '';
-  document.querySelectorAll('#quick-checks .toggle.on').forEach(t=>t.classList.remove('on'));
-  updateQuickScore();
+  apagarChecklist('f-chk-');
   document.getElementById('f-fecha').value = today();
   const et = getETMinutes();
-  document.getElementById('f-hora').value = `${String(et.h).padStart(2,'0')}:${String(et.m).padStart(2,'0')}`;
+  document.getElementById('f-hora').value = `${pad2(et.h)}:${pad2(et.m)}`;
+  tosCargado = null;
+  origenManual = false;
+  toggleCierre();                 // restablece campos de cierre, hora de cierre, motivo de salida y prima sugerida
+  proponerOrigenForm();
+  calcOCOInline();
+  actualizarFormulario();
 }
 
 /* ═══════════════════════════════════════════════════
@@ -2391,10 +3549,11 @@ function horaFranja(hora) {
 }
 
 function renderHistorial() {
-  const tipo   = document.getElementById('filter-tipo').value;
-  const estado = document.getElementById('filter-estado').value;
-  const mes    = document.getElementById('filter-mes').value;
-  const hora   = document.getElementById('filter-hora').value;
+  const tipo     = document.getElementById('filter-tipo').value;
+  const estado   = document.getElementById('filter-estado').value;
+  const decision = document.getElementById('filter-decision').value;
+  const mes      = document.getElementById('filter-mes').value;
+  const hora     = document.getElementById('filter-hora').value;
 
   let filtered = [...tradesVista()].sort((a,b) => {
     if (b.fecha !== a.fecha) return b.fecha > a.fecha ? 1 : -1;
@@ -2402,32 +3561,37 @@ function renderHistorial() {
   });
   if (tipo)   filtered = filtered.filter(t=>t.tipo===tipo);
   if (estado) filtered = filtered.filter(t=>t.estado===estado);
+  if (decision === 'tomada')    filtered = filtered.filter(t=>!esNoTomada(t));     // C1: filtro propio de decisiones
+  if (decision === 'no_tomada') filtered = filtered.filter(t=>esNoTomada(t));
   if (mes)    filtered = filtered.filter(t=>t.fecha&&t.fecha.slice(0,7)===mes);
   if (hora)   filtered = filtered.filter(t=>horaFranja(t.hora)===hora);
 
-  document.getElementById('hist-count').textContent = filtered.length + ' trades';
+  document.getElementById('hist-count').textContent = filtered.length + (filtered.length === 1 ? ' registro' : ' registros');
 
   const tbody = document.getElementById('hist-body');
   if (!filtered.length) {
     tbody.innerHTML = '<tr><td colspan="13"><div class="empty"><div class="empty-icon">◌</div><div class="empty-text">Sin resultados</div></div></td></tr>';
     return;
   }
+  const hay = v => v !== null && v !== undefined;
   tbody.innerHTML = filtered.map(t => {
     const st  = stateInfo(t.estado);
-    const pnlStr = t.pnl!==null ? `<span style="color:${t.pnl>=0?'var(--green)':'var(--red)'}">${fmtMoney(t.pnl)}</span>` : '—';
+    const noTomada = esNoTomada(t);
+    const score = scoreDe(t);
+    const pnlStr = hay(t.pnl) ? `<span style="color:${t.pnl>=0?'var(--green)':'var(--red)'}">${fmtMoney(t.pnl)}</span>` : '—';
     const horaColor = t.hora ? (horaFranja(t.hora)==='early'?'var(--green)':horaFranja(t.hora)==='mid'?'var(--amber)':'var(--red)') : 'var(--muted)';
     return `<tr>
       <td>${fmtDate(t.fecha)}</td>
       <td style="color:${horaColor};font-family:var(--mono)">${t.hora||'—'}</td>
-      <td style="font-weight:600">${t.ticker} ${modoBadge(t)}${t.esPrueba?' <span class="badge badge-amber" style="font-size:9px;vertical-align:middle">PRUEBA</span>':''}</td>
+      <td style="font-weight:600">${t.ticker} ${noTomada ? '' : modoBadge(t)}${t.esPrueba?' <span class="badge badge-amber" style="font-size:9px;vertical-align:middle">PRUEBA</span>':''}${t.direccion === 'corto' ? ` <span class="badge badge-amber" style="font-size:9px;vertical-align:middle" title="Venta de la opción (posición corta)">VENTA</span>` : ''}${noTomada?` <span class="badge badge-blue" style="font-size:9px;vertical-align:middle" title="${escEst(etiquetaDe(MOTIVOS_NO_TOMADA, t.motivoNoTomada))}">NO TOMADA</span>`:''}</td>
       <td><span class="badge ${t.tipo==='CALL'?'badge-green':'badge-red'}">${t.tipo}</span></td>
-      <td>$${t.strike||'—'}</td>
-      <td><span class="badge ${deltaClass(t.delta)}">Δ${t.delta||'—'}</span></td>
-      <td>$${t.prima}</td>
-      <td>${t.primaOut?'$'+t.primaOut:'—'}</td>
-      <td>${pnlStr}</td>
+      <td>${hay(t.strike) ? '$'+t.strike : '—'}</td>
+      <td>${hay(t.delta) ? `<span class="badge ${deltaClass(t.delta)}">Δ${t.delta}</span>` : '—'}</td>
+      <td>${hay(t.prima) ? '$'+t.prima : '—'}</td>
+      <td>${hay(t.primaOut) ? '$'+t.primaOut : '—'}</td>
+      <td>${noTomada ? '—' : pnlStr}</td>
       <td><span class="badge" style="background:${st.color+'22'};color:${st.color}">${st.label}</span></td>
-      <td>${t.score!==undefined?t.score+'/5':'—'}</td>
+      <td>${score!==null ? score+'/5' : (t.checklistEvaluado === false ? 'sin eval.' : '—')}</td>
       <td>${t.capturas && Object.keys(t.capturas).length ? `<span onclick="verCaptura('${t.id}')" style="cursor:pointer;font-size:15px" title="Ver captura(s)">📷${Object.keys(t.capturas).length>1?'×'+Object.keys(t.capturas).length:''}</span>` : '—'}</td>
       <td><button class="btn" style="padding:4px 10px;font-size:11px" onclick="openEdit('${t.id}')">Editar</button></td>
     </tr>`;
@@ -2450,93 +3614,222 @@ function deltaClass(d) {
 /* ═══════════════════════════════════════════════════
    EDIT MODAL
 ═══════════════════════════════════════════════════ */
+// ── C8: historial de ediciones ───────────────────────────────────────────────────────────────────────────────
+// Campos cuyo cambio queda registrado en t.historial (solo se agrega). Etiquetas para mostrarlos.
+const ETIQUETA_CAMPO = {
+  decision:'Decisión', direccion:'Posición (compra o venta)', motivoNoTomada:'Motivo de no tomada', motivoNoTomadaTexto:'Descripción del motivo',
+  estado:'Estado', motivoSalida:'Motivo de salida', primaSalidaAutocompletada:'Prima de salida autocompletada', prima:'Prima de entrada', strike:'Strike', delta:'Delta',
+  fecha:'Fecha', hora:'Hora de entrada', horaOut:'Hora de cierre', primaOut:'Prima de salida',
+  spyPrecioDecision:'SPY al decidir', ema9:'EMA 9', ema21:'EMA 21', vwap:'VWAP', rsi:'RSI 14', bbWidthPct:'BB Width %',
+  velaEstado:'Vela de 15 min', tendencia1m:'Tendencia 1 min', alineacion:'Alineación', tipoMercado:'Tipo de mercado',
+  regAtr:'ATR pts', regAtrDiario:'ATR diario pts', regGap:'Gap / ATR diario', regRangoAp:'Rango apertura / ATR diario',
+  regCruces:'Cruces VWAP', regEfic:'Eficiencia', spyEntryPrice:'SPY al entrar', spyExitPrice:'SPY al salir',
+  mfeSpyPrice:'SPY en MFE', mfeDelta:'Delta en MFE',
+  score:'Score', checklistEvaluado:'Checklist evaluado', checklistDetalle:'Detalle del checklist',
+  scoreScript:'Score del script', checklistScript:'Checklist del script',
+  esPrueba:'Es prueba', motivoPrueba:'Motivo de prueba', modo:'Cuenta', primaRef:'Prima de referencia', origen:'Origen',
+};
+const CAMPOS_HISTORIAL = Object.keys(ETIQUETA_CAMPO);
+function fmtValor(v) {
+  if (v === null || v === undefined || v === '') return '—';
+  if (v === true) return 'sí';
+  if (v === false) return 'no';
+  if (Array.isArray(v)) return v.map(x => x ? '✓' : '✗').join(' ');
+  if (v === 'paper' || v === 'real') return v === 'real' ? 'Dinero real' : 'Paper';
+  return String(v);
+}
+function historialHtml(t) {
+  const h = t.historial || [];
+  if (!h.length) return `<div style="font-size:12px;color:var(--muted);padding:6px 0">Sin ediciones registradas${t.esquema ? '' : ' (este registro es anterior al historial de cambios: lo que se edite desde ahora sí quedará aquí)'}.</div>`;
+  return h.slice().reverse().map(x => `<div style="padding:6px 0;border-bottom:1px solid var(--border);font-size:12px;line-height:1.6">
+      <span style="color:var(--muted);font-family:var(--mono)">${fmtIsoET(x.en)}</span><br>${escEst(ETIQUETA_CAMPO[x.campo] || x.campo)}: <span style="color:var(--red)">${escEst(fmtValor(x.antes))}</span> → <span style="color:var(--green)">${escEst(fmtValor(x.despues))}</span></div>`).join('');
+}
+// Valor con el que se compara un campo del registro. Los ausentes cuentan como null, salvo los que se leen por un
+// alias o que el formulario muestra con un valor por defecto: así, guardar sin tocar nada no registra cambios falsos.
+const DEFAULT_GUARDADO = { decision:'tomada', origen:'legado', modo:'paper', esPrueba:false, direccion:'largo' };   // los registros sin el campo son compras
+function valorGuardado(t, k) {
+  if (k === 'bbWidthPct') return bbWidthDe(t);
+  if (k in DEFAULT_GUARDADO) return t[k] ?? DEFAULT_GUARDADO[k];
+  return t[k] ?? null;
+}
+
+// Lo que trajo el estado de cuenta de TOS, de solo lectura (se corrige volviendo a importar el archivo).
+function datosTosHtml(t) {
+  if (t.origen !== 'tos' && !t.tipoOrdenTos && !t.tipoOrdenEntradaTos && t.comisiones == null) return '';
+  const fila = (l, v) => `<div class="metric-row"><span class="metric-row-label">${l}</span><span class="metric-row-val">${escEst(String(v))}</span></div>`;
+  const n = v => (v === null || v === undefined) ? '—' : Number(v).toFixed(2);
+  return `<details class="seccion"><summary>Datos del estado de cuenta de TOS</summary>
+    ${t.horaExacta ? fila('Ejecución de entrada', t.horaExacta + ' ET' + (t.esCeroDte != null ? (t.esCeroDte ? ' · vence el mismo día' : ' · NO vence el mismo día') : '')) : ''}
+    ${t.horaOrden ? fila('Orden de entrada colocada', t.horaOrden + ' ET' + (t.primaLimite != null ? ' · límite $' + n(t.primaLimite) : '')) : ''}
+    ${t.slPct != null || t.tpPct != null ? fila('OCO colocado', `SL ${t.slPct != null ? '−' + t.slPct + ' % ($' + n(t.slPrecio) + ')' : '—'} · TP ${t.tpPct != null ? '+' + t.tpPct + ' % ($' + n(t.tpPrecio) + ')' : '—'}`) : ''}
+    ${t.horaOutExacta ? fila('Ejecución de salida', t.horaOutExacta + ' ET · orden ' + (t.tipoOrdenTos || '—')) : ''}
+    ${t.comisiones != null ? fila('Comisiones (ida y vuelta)', '$' + n(t.comisiones) + (t.pnlNeto != null ? ' · P&L neto ' + fmtMoney2(t.pnlNeto) : '')) : ''}
+  </details>`;
+}
+
+// Contexto que `scripts/spy_contexto.py` calculó desde el precio de SPY. De solo lectura: los valores están en los
+// campos de contexto del formulario y se pueden corregir a mano (queda en el historial).
+const NOMBRE_CAMPO_CONTEXTO = {
+  spyPrecioDecision:'SPY al decidir', ema9:'EMA 9', ema21:'EMA 21', vwap:'VWAP', rsi:'RSI 14', bbWidthPct:'BB Width %', velaEstado:'vela de 15 min',
+  scoreScript:'score del script', checklistScript:'checklist del script', delta:'Delta estimado',
+  spyEntryPrice:'SPY al entrar', spyExitPrice:'SPY al salir',
+  regAtr:'ATR pts', regAtrDiario:'ATR diario', regGap:'gap',
+  regRangoAp:'rango de apertura', regCruces:'cruces del VWAP', regEfic:'eficiencia',
+};
+// Como fmtIsoET, conservando los segundos: el instante de una decisión importa al segundo.
+function fmtIsoETSegundos(iso) {
+  const [f, h] = String(iso || '').split('T');
+  return h ? `${fmtDate(f)} ${h.slice(0, 8)} ET` : '—';
+}
+function contextoCalculadoHtml(t) {
+  const c = t.contextoCalculado;
+  if (!c) return '';
+  const fila = (l, v) => `<div class="metric-row"><span class="metric-row-label">${l}</span><span class="metric-row-val">${escEst(String(v))}</span></div>`;
+  return `<details class="seccion"><summary>Contexto calculado desde el precio de SPY</summary>
+    ${fila('Instante de la decisión', fmtIsoETSegundos(c.instante) + (c.instanteOrigen === 'horaOrden' ? ' (hora de la orden)' : ' (hora de entrada, al minuto)'))}
+    ${t.scoreScript != null ? fila('Score del script de TradingView', t.scoreScript + '/5') : ''}
+    ${fila('Calculado el', fmtIsoET(c.calculadoEn))}
+    ${fila('Campos calculados', (c.campos || []).map(k => NOMBRE_CAMPO_CONTEXTO[k] || k).join(', '))}
+    ${fila('Fuente', c.fuente || '—')}
+  </details>`;
+}
+
 function openEdit(id) {
   editingId = id;
   const t   = trades.find(x=>x.id===id);
   if (!t) return;
+  emCalculo = null;
+  const noTomada = esNoTomada(t);
+  const conMfe   = tieneVal(t.spyEntryPrice) || tieneVal(t.mfeSpyPrice) || tieneVal(t.mfeDelta);
+  const nCapt    = t.capturas ? Object.keys(t.capturas).length : 0;
+  const nHist    = (t.historial || []).length;
+  const hay      = v => v !== null && v !== undefined;
+  const sel      = (opciones, valor) => opciones.map(([k, l]) => `<option value="${k}" ${valor===k?'selected':''}>${l}</option>`).join('');
+  const mfeCall  = `emCalcMfe('${t.tipo}',${t.prima},${t.contratos||1})`;
   document.getElementById('edit-modal-body').innerHTML = `
-    <div class="form-row g2">
+    <div style="font-size:12px;color:var(--muted);line-height:1.7;margin-bottom:14px">
+      <div style="color:var(--text)"><strong>${escEst(t.ticker)} ${escEst(t.tipo)}</strong> · Strike ${hay(t.strike) ? '$'+t.strike : '—'} · Prima ${hay(t.prima) ? '$'+t.prima : '—'} · ${t.contratos||1} contrato${(t.contratos||1)>1?'s':''}</div>
+      <div>Creado: ${t.creadoEn ? fmtIsoET(t.creadoEn) : 'sin sello (anterior al esquema 2)'} · Origen: ${ORIGENES[t.origen || 'legado']}${t.esquema ? ' · Esquema ' + t.esquema : ''}${t.editadoEn ? ' · Última edición: ' + fmtIsoET(t.editadoEn) : ''}</div>
+    </div>
+    <input type="hidden" id="em-tipo" value="${escEst(t.tipo)}">
+    ${datosTosHtml(t)}
+    ${contextoCalculadoHtml(t)}
+    <div class="form-row g3">
       <div><label class="form-label">Cuenta</label>
-        <select class="form-control" id="em-modo">
-          <option value="paper" ${modoDe(t)==='paper'?'selected':''}>Paper money</option>
-          <option value="real"  ${modoDe(t)==='real' ?'selected':''}>Dinero real</option>
-        </select></div>
+        <select class="form-control" id="em-modo">${sel([['paper','Paper money'],['real','Dinero real']], modoDe(t))}</select></div>
+      <div><label class="form-label" title="Compra = posición larga. Venta = posición corta: el signo del P&L se invierte.">Posición</label>
+        <select class="form-control" id="em-direccion" onchange="emCalcPnl(${t.prima},${t.contratos||1})">${sel([['largo','Compra (largo)'],['corto','Venta (corto)']], t.direccion === 'corto' ? 'corto' : 'largo')}</select></div>
+      <div><label class="form-label">Delta (0.45–0.50 SPY)</label>
+        <input class="form-control" id="em-delta" type="number" value="${t.delta??''}" step="0.01" min="0.10" max="0.95" placeholder="0.46"></div>
+    </div>
+    <div class="form-row g3">
+      <div><label class="form-label">Fecha entrada</label>
+        <input class="form-control" id="em-fecha" type="date" value="${t.fecha||''}"></div>
+      <div><label class="form-label">Hora entrada (ET)</label>
+        <input class="form-control" id="em-hora" type="time" value="${t.hora||''}"></div>
+      <div><label class="form-label">Origen del registro</label>
+        <select class="form-control" id="em-origen">${sel(Object.entries(ORIGENES), t.origen || 'legado')}</select></div>
+    </div>
+    <div class="form-row g2">
       <div><label class="form-label">Prima referencia (opcional)</label>
         <input class="form-control" id="em-prima-ref" type="number" value="${t.primaRef??''}" step="0.01" placeholder="1.60"></div>
     </div>
+    ${noTomada ? `
+    <div class="form-row">
+      <div><label class="form-label">Señal no tomada · motivo</label>
+        <select class="form-control" id="em-motivo-no-tomada">${opcionesHtml(MOTIVOS_NO_TOMADA, t.motivoNoTomada, 'Selecciona el motivo…')}</select></div>
+    </div>
+    <div class="form-row" id="em-motivo-otro-fila"><div>
+      <label class="form-label">Describe el motivo</label>
+      <input class="form-control" id="em-motivo-otro" maxlength="200" value="${escEst(t.motivoNoTomadaTexto||'')}"></div></div>` : `
     <div class="form-row g2">
       <div><label class="form-label">Estado</label>
         <select class="form-control" id="em-estado">
-          <option value="abierto"  ${t.estado==='abierto' ?'selected':''}>Abierto</option>
-          <option value="ganancia" ${t.estado==='ganancia'?'selected':''}>Ganancia (TP)</option>
-          <option value="perdida"  ${t.estado==='perdida' ?'selected':''}>Pérdida (SL)</option>
-          <option value="forzado"  ${t.estado==='forzado' ?'selected':''}>Cierre forzado</option>
-          <option value="manual"   ${t.estado==='manual'  ?'selected':''}>Manual</option>
+          <option value="abierto"  ${t.estado==='abierto'  ?'selected':''}>Abierto</option>
+          <option value="ganancia" ${t.estado==='ganancia' ?'selected':''}>Ganancia (TP)</option>
+          <option value="perdida"  ${t.estado==='perdida'  ?'selected':''}>Pérdida (SL)</option>
+          <option value="forzado"  ${t.estado==='forzado'  ?'selected':''}>Cierre forzado</option>
+          <option value="manual"   ${t.estado==='manual'   ?'selected':''}>Manual</option>
         </select></div>
       <div><label class="form-label">Prima salida ($)</label>
-        <input class="form-control" id="em-prima-out" type="number" value="${t.primaOut||''}" step="0.05" oninput="emCalcPnl(${t.prima},${t.contratos||1})"></div>
+        <input class="form-control" id="em-prima-out" type="number" value="${t.primaOut??''}" step="0.05" oninput="emCalcPnl(${t.prima},${t.contratos||1})"></div>
     </div>
-    <label class="form-label" style="margin-top:10px;display:block">Valores de TradingView (editable)</label>
-    <div class="form-row g3">
-      <div><label class="form-label">Delta (0.45–0.50 SPY)</label>
-        <input class="form-control" id="em-delta" type="number" value="${t.delta??''}" step="0.01" min="0.10" max="0.95" placeholder="0.46"></div>
-      <div><label class="form-label">RSI 14 (35–70)</label>
-        <input class="form-control" id="em-rsi" type="number" value="${t.rsi??''}" step="0.1" min="0" max="100" placeholder="58"></div>
-      <div><label class="form-label">BB Width % (SPY &lt;3.5%)</label>
-        <input class="form-control" id="em-iv" type="number" value="${t.iv??''}" step="0.1" placeholder="2.4"></div>
-    </div>
-    <div class="form-row">
-      <div><label class="form-label">Notas</label>
-        <textarea class="form-control" id="em-notas" rows="3" placeholder="Notas del trade...">${t.notas||''}</textarea></div>
-    </div>
-    <label class="form-label" style="margin-top:10px;display:block">MFE — Maximum Favorable Excursion (opcional, sobre todo en pérdidas)</label>
-    <div class="form-row g3">
-      <div><label class="form-label">Precio SPY al entrar</label>
-        <input class="form-control" id="em-spy-entry" type="number" value="${t.spyEntryPrice??''}" step="0.01" placeholder="746.70" oninput="emCalcMfe('${t.tipo}',${t.prima},${t.contratos||1})"></div>
-      <div><label class="form-label">Precio SPY en MFE</label>
-        <input class="form-control" id="em-mfe-spy" type="number" value="${t.mfeSpyPrice??''}" step="0.01" placeholder="747.26" oninput="emCalcMfe('${t.tipo}',${t.prima},${t.contratos||1})"></div>
-      <div><label class="form-label">Delta en punto MFE</label>
-        <input class="form-control" id="em-mfe-delta" type="number" value="${t.mfeDelta??''}" step="0.01" min="0.05" max="0.95" placeholder="0.49" oninput="emCalcMfe('${t.tipo}',${t.prima},${t.contratos||1})"></div>
-    </div>
-    <div id="em-mfe-preview" style="margin-top:4px"></div>
-    <div class="form-row g2" style="margin-top:10px">
-      <div><label class="form-label">Precio SPY al salir</label>
-        <input class="form-control" id="em-spy-out" type="number" step="0.01" value="${t.spyExitPrice??''}" placeholder="745.80"></div>
-    </div>
-    ${regimenHtml('em-reg-', t)}
-    <div style="margin:6px 0;display:flex;align-items:center;gap:8px">
-      <input type="checkbox" id="em-prueba" ${t.esPrueba?'checked':''} style="width:16px;height:16px;cursor:pointer">
-      <label for="em-prueba" style="font-size:12px;color:var(--muted);cursor:pointer">Es trade de prueba (no cuenta para métricas de la estrategia)</label>
+    <div id="em-pnl-preview" style="margin-top:4px"></div>
+    <div style="margin:8px 0 2px;display:flex;align-items:center;gap:8px">
+      <input type="checkbox" id="em-prima-auto" ${t.primaSalidaAutocompletada === true ? 'checked' : ''} style="width:15px;height:15px;cursor:pointer">
+      <label for="em-prima-auto" style="font-size:11.5px;color:var(--muted);cursor:pointer">La prima de salida guardada es la sugerida por el formulario (±30 %), no un precio real</label>
     </div>
     <div class="form-row g2">
       <div><label class="form-label">Hora cierre ET</label>
         <input class="form-control" id="em-hora-out" type="time" value="${t.horaOut||''}"></div>
+      <div><label class="form-label">Motivo de salida</label>
+        <select class="form-control" id="em-motivo-salida">${opcionesHtml(MOTIVOS_SALIDA, t.motivoSalida)}</select></div>
     </div>
-    <div id="em-pnl-preview" style="margin-top:4px"></div>
-    <div style="margin-top:10px;padding:10px;background:var(--bg3);border-radius:var(--r)">
-      <label class="form-label" style="margin-bottom:8px;display:block">Capturas de TradingView</label>
+    <div class="form-row g2">
+      <div><label class="form-label">Precio SPY al entrar</label>
+        <input class="form-control" id="em-spy-entry" type="number" value="${t.spyEntryPrice??''}" step="0.01" placeholder="746.70" oninput="${mfeCall}"></div>
+      <div><label class="form-label">Precio SPY al salir</label>
+        <input class="form-control" id="em-spy-out" type="number" step="0.01" value="${t.spyExitPrice??''}" placeholder="745.80"></div>
+    </div>`}
+    ${contextoHtml('em-ctx-', t)}
+    <label class="form-label" style="margin-top:10px;display:block">Checklist de entrada</label>
+    ${checklistHtml('em-chk-', true)}
+    <div class="form-row" style="margin-top:14px">
+      <div><label class="form-label">Notas</label>
+        <textarea class="form-control" id="em-notas" rows="3" placeholder="Notas del trade...">${escEst(t.notas||'')}</textarea></div>
+    </div>
+    ${noTomada ? '' : `
+    <div style="margin:6px 0;display:flex;align-items:center;gap:8px">
+      <input type="checkbox" id="em-prueba" ${t.esPrueba?'checked':''} style="width:16px;height:16px;cursor:pointer">
+      <label for="em-prueba" style="font-size:12px;color:var(--muted);cursor:pointer">Es trade de prueba (no cuenta para métricas de la estrategia)</label>
+    </div>
+    ${t.esPrueba ? `<div style="font-size:11.5px;color:var(--muted);margin:-2px 0 8px">Marcado como prueba${t.marcadoPruebaEn ? ' el ' + fmtIsoET(t.marcadoPruebaEn) : ' (sin fecha: anterior al esquema 2)'}, ${t.marcadoPruebaConResultado === true ? 'cuando el trade ya tenía resultado' : t.marcadoPruebaConResultado === false ? 'antes de que tuviera resultado' : 'sin registro de si ya tenía resultado'}.</div>` : ''}
+    <div class="form-row" id="em-prueba-motivo-fila" style="display:none">
+      <div><label class="form-label">Por qué es prueba (opcional; la marca queda fechada)</label>
+        <input class="form-control" id="em-prueba-motivo" maxlength="200" value="${escEst(t.motivoPrueba||'')}" placeholder="Ej. entrada fuera de reglas para comprobar el patrón"></div>
+    </div>`}
+    <details class="seccion"${noTomada ? '' : conMfe ? ' open' : ''}><summary>MFE — Maximum Favorable Excursion (opcional, sobre todo en pérdidas)</summary>
+      <div class="form-row g2">
+        <div><label class="form-label">Precio SPY en MFE (el punto más favorable)</label>
+          <input class="form-control" id="em-mfe-spy" type="number" value="${t.mfeSpyPrice??''}" step="0.01" placeholder="747.26" oninput="${mfeCall}"></div>
+        <div><label class="form-label">Delta en punto MFE</label>
+          <input class="form-control" id="em-mfe-delta" type="number" value="${t.mfeDelta??''}" step="0.01" min="0.05" max="0.95" placeholder="0.49" oninput="${mfeCall}"></div>
+      </div>
+      <div style="font-size:11px;color:var(--muted)">Usa el «Precio SPY al entrar» de arriba. Lee ambos valores en el Data Window de 1 min, con el cursor en cada vela.</div>
+      <div id="em-mfe-preview" style="margin-top:4px"></div>
+    </details>
+    <details class="seccion"${nCapt ? ' open' : ''}><summary>Capturas de TradingView${nCapt ? ' (' + nCapt + ')' : ''}</summary>
       <div style="display:flex;flex-direction:column;gap:12px">
         ${CAPTURA_TIMEFRAMES.map(tf => {
           const tieneCaptura = !!(t.capturas && t.capturas[tf.key]);
           return `
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-          <span style="font-size:11px;color:var(--muted);min-width:90px">${tf.label}</span>
-          <input type="file" accept="image/*" id="em-captura-file-${tf.key}" style="display:none" onchange="emSubirCaptura('${t.id}','${tf.key}')">
-          <div id="em-captura-area-${tf.key}" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-            ${tieneCaptura
-              ? `<img id="em-captura-thumb-${tf.key}" src="" alt="cargando..." style="max-width:100px;max-height:70px;border-radius:6px;cursor:pointer;object-fit:cover" onclick="verCaptura('${t.id}','${tf.key}')">
-                 <button class="btn" style="padding:4px 10px;font-size:11px" onclick="document.getElementById('em-captura-file-${tf.key}').click()">Reemplazar</button>
-                 <button class="btn" style="padding:4px 10px;font-size:11px;color:var(--red)" onclick="emQuitarCaptura('${t.id}','${tf.key}')">🗑 Quitar</button>`
-              : `<button class="btn" style="padding:6px 12px;font-size:12px" onclick="document.getElementById('em-captura-file-${tf.key}').click()">📷 Adjuntar</button>`}
-          </div>
-        </div>`;
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <span style="font-size:11px;color:var(--muted);min-width:90px">${tf.label}</span>
+            <input type="file" accept="image/*" id="em-captura-file-${tf.key}" style="display:none" onchange="emSubirCaptura('${t.id}','${tf.key}')">
+            <div id="em-captura-area-${tf.key}" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              ${tieneCaptura
+                ? `<img id="em-captura-thumb-${tf.key}" src="" alt="cargando..." style="max-width:100px;max-height:70px;border-radius:6px;cursor:pointer;object-fit:cover" onclick="verCaptura('${t.id}','${tf.key}')">
+                   <button class="btn" style="padding:4px 10px;font-size:11px" onclick="document.getElementById('em-captura-file-${tf.key}').click()">Reemplazar</button>
+                   <button class="btn" style="padding:4px 10px;font-size:11px;color:var(--red)" onclick="emQuitarCaptura('${t.id}','${tf.key}')">🗑 Quitar</button>`
+                : `<button class="btn" style="padding:6px 12px;font-size:12px" onclick="document.getElementById('em-captura-file-${tf.key}').click()">📷 Adjuntar</button>`}
+            </div>
+          </div>`;
         }).join('')}
       </div>
       <div id="em-captura-status" style="font-size:11px;color:var(--muted);margin-top:8px"></div>
-    </div>
-    <div style="margin-top:10px;padding:12px;background:var(--bg3);border-radius:var(--r);font-size:12px;color:var(--muted);font-family:var(--mono)">
-      ${t.ticker} ${t.tipo} | Strike $${t.strike||'—'} | Prima $${t.prima} | Δ${t.delta||'—'} | ${t.hora||'—'} ET | ${fmtDate(t.fecha)}
-    </div>`;
+    </details>
+    <details class="seccion"${nHist ? ' open' : ''}><summary>Historial de cambios${nHist ? ' (' + nHist + ')' : ''}</summary>
+      ${historialHtml(t)}
+    </details>
+    <div id="em-avisos"></div>`;
+
+  // Estado inicial del checklist (C4): evaluado, sin evaluar, o conservar lo guardado cuando se desconoce.
+  const evalSel = document.getElementById('em-chk-eval');
+  evalSel.value = t.checklistEvaluado === true ? 'si' : t.checklistEvaluado === false ? 'no' : 'conservar';
+  evalSel.dataset.score = scoreDe(t) ?? '';
+  if (Array.isArray(t.checklistDetalle)) t.checklistDetalle.forEach((v, i) => { const tg = document.querySelectorAll('#em-chk-lista .toggle')[i]; if (tg && v === true) tg.classList.add('on'); });
+  refrescarChecklist('em-chk-');
+
   document.getElementById('edit-modal').classList.add('open');
 
   CAPTURA_TIMEFRAMES.forEach(tf => {
@@ -2546,13 +3839,39 @@ function openEdit(id) {
         .catch(e => { console.error(`Captura load (${tf.key}):`, e); const st = document.getElementById('em-captura-status'); if (st) st.textContent = `No se pudo cargar la miniatura (${tf.label})`; });
     }
   });
-  emCalcMfe(t.tipo, t.prima, t.contratos||1);
+  if (!noTomada) { emCalcMfe(t.tipo, t.prima, t.contratos||1); emCalcPnl(t.prima, t.contratos||1); }
+  actualizarEdicion();
+}
+
+// Lo que se ve al escribir en el modal: alineación calculada, completitud y avisos. No valida ni bloquea.
+function actualizarEdicion() {
+  const t = trades.find(x => x.id === editingId);
+  const g = id => document.getElementById(id);
+  if (!t || !g('em-ctx-alin')) return;
+  const tipo = g('em-tipo').value;
+  g('em-ctx-alin').value = etiquetaAlineacion(alineacionDe(tipo, g('em-ctx-t1m').value));
+  actualizarCompletitud('em-ctx-', tipo);
+  if (g('em-prueba')) g('em-prueba-motivo-fila').style.display = g('em-prueba').checked ? 'block' : 'none';
+  if (g('em-motivo-no-tomada')) g('em-motivo-otro-fila').style.display = g('em-motivo-no-tomada').value === 'otro' ? 'block' : 'none';
+  if (emCalculo) {                                   // si cambió la hora después de «Calcular desde el precio», se vuelve a rellenar
+    const inst = instanteEdicion(t, g);
+    if (inst && inst.ms !== emCalculo.ms) {
+      const texto = rellenarEdicion(inst);
+      g('em-ctx-calculo').textContent = texto;
+      g('em-ctx-calculo').className = 'ctx-calculo' + (/^Calculado/.test(texto) ? ' ok' : '');
+    }
+  }
+  const leido = leerEdicion(t);
+  if (leido.error) { renderAvisos('em-avisos', [], [leido.error]); return; }
+  renderAvisos('em-avisos', avisosDe(leido.datos, t.id), erroresDe({ ...leido.datos, ticker: t.ticker, prima: t.prima }, true));
 }
 
 // Calcula, con los 3 inputs de MFE (precio SPY entrada, precio SPY en el punto mas favorable, delta en ese punto),
 // la prima estimada en ese punto y el % de camino recorrido hacia el Take Profit (TP_DEFAULT, ej. 30%).
 // Aproximacion lineal por delta: no considera gamma ni theta. Uso: referencia de calibracion SL/TP, no precision exacta.
 function emCalcMfe(tipo, primaEntrada, contratos) {
+  const prev0 = document.getElementById('em-mfe-preview');
+  if (!prev0 || !document.getElementById('em-spy-entry')) return;   // una señal no tomada no tiene precios de ejecución
   const spyEntry = parseFloat(document.getElementById('em-spy-entry').value);
   const spyMfe   = parseFloat(document.getElementById('em-mfe-spy').value);
   const delta    = parseFloat(document.getElementById('em-mfe-delta').value);
@@ -2664,47 +3983,117 @@ async function verCaptura(tradeId, tfInicial) {
 function emCalcPnl(primaIn, contratos) {
   const pOut = parseFloat(document.getElementById('em-prima-out').value)||0;
   if (!pOut) { document.getElementById('em-pnl-preview').innerHTML=''; return; }
-  const pnl = Math.round((pOut - primaIn) * 100 * contratos);
+  const pnl = Math.round((pOut - primaIn) * 100 * contratos * signoDireccion(document.getElementById('em-direccion') && document.getElementById('em-direccion').value === 'corto'));
   document.getElementById('em-pnl-preview').innerHTML = `
     <div style="text-align:center;padding:8px;background:var(--bg4);border-radius:var(--r2)">
       <span class="${pnl>=0?'green':'red'}" style="font-family:var(--mono);font-weight:600">${fmtMoney(pnl)}</span>
     </div>`;
 }
 
+// Lee el modal de edición del trade t. Devuelve { datos, notas } o { error } si un valor de contexto no es válido.
+function leerEdicion(t) {
+  const g = id => document.getElementById(id);
+  const noTomada = esNoTomada(t);
+  const tipo     = g('em-tipo').value;
+  const ctx = leerContexto('em-ctx-', tipo);
+  if (ctx.error) return { error: ctx.error };
+  const estado   = noTomada ? 'no_tomada' : g('em-estado').value;
+  const cerrado  = !noTomada && estado !== 'abierto';
+  const primaOut = cerrado ? numONulo(g('em-prima-out').value) : null;
+  const corto    = g('em-direccion').value === 'corto';
+  const pnl      = pnlDe(t.prima, primaOut, t.contratos || 1, corto);
+  const esPrueba = !noTomada && g('em-prueba').checked;
+  const spyEntry = noTomada ? null : numONulo(g('em-spy-entry').value);   // una señal no tomada no tiene precio de ejecución
+  const spyMfe = noTomada ? null : numONulo(g('em-mfe-spy').value), mfeDelta = noTomada ? null : numONulo(g('em-mfe-delta').value);
+  let mfePrimaEstimada = null, pctHaciaTP = null;
+  if (!corto && spyEntry !== null && spyMfe !== null && mfeDelta !== null && t.prima) {   // la MFE solo tiene sentido comprando prima
+    const movSpy = (spyMfe - spyEntry) * (t.tipo === 'PUT' ? -1 : 1);
+    mfePrimaEstimada = Math.max(0, t.prima + movSpy * mfeDelta);
+    const tpObjetivo = t.prima * (1 + TP_DEFAULT);
+    pctHaciaTP = tpObjetivo > t.prima ? ((mfePrimaEstimada - t.prima) / (tpObjetivo - t.prima)) * 100 : null;
+  }
+  const datos = {
+    decision:            noTomada ? 'no_tomada' : 'tomada',
+    motivoNoTomada:      noTomada ? (g('em-motivo-no-tomada').value || null) : null,
+    motivoNoTomadaTexto: noTomada && g('em-motivo-no-tomada').value === 'otro' ? g('em-motivo-otro').value.trim() : null,
+    fecha: g('em-fecha').value, hora: g('em-hora').value,
+    origen: g('em-origen').value,
+    modo: g('em-modo').value === 'real' ? 'real' : 'paper',
+    primaRef: numONulo(g('em-prima-ref').value),
+    estado, horaOut: cerrado ? g('em-hora-out').value : null, primaOut,
+    motivoSalida: cerrado ? (g('em-motivo-salida').value || null) : null,
+    // C6: la marca es editable. Sin tocarla se conserva lo que había; un registro que nunca la tuvo no la gana.
+    primaSalidaAutocompletada: cerrado && g('em-prima-auto').checked ? true
+      : t.primaSalidaAutocompletada === true ? false : (t.primaSalidaAutocompletada ?? null),
+    ...ctx.valores,
+    delta: numONulo(g('em-delta').value),
+    spyEntryPrice: noTomada ? null : numONulo(g('em-spy-entry').value),
+    spyExitPrice:  cerrado ? numONulo(g('em-spy-out').value) : null,
+    direccion: corto ? 'corto' : 'largo',
+    mfeSpyPrice: (noTomada || corto) ? null : spyMfe,
+    mfeDelta:    noTomada ? null : mfeDelta,
+    esPrueba,
+    motivoPrueba: esPrueba ? (g('em-prueba-motivo').value.trim() || null) : null,
+    mfePrimaEstimada, pctHaciaTP,        // derivados de la MFE (se recalculan con los 3 campos)
+    marcadoPruebaEn: t.marcadoPruebaEn ?? null,
+    marcadoPruebaConResultado: t.marcadoPruebaConResultado ?? null,
+    pnl,
+    pnlNeto: (pnl !== null && t.comisiones != null) ? Math.round((pnl - t.comisiones) * 100) / 100 : null,   // derivado: P&L bruto menos comisiones
+  };
+  const chk = leerChecklist('em-chk-');
+  if (!chk.conservar) Object.assign(datos, { checklistEvaluado: chk.evaluado, score: chk.score, checklistDetalle: chk.estados });
+  const calculado = contextoCalculadoEdicion(t, g);   // lo rellenado en el modal con «Calcular desde el precio»
+  if (calculado) {
+    datos.contextoCalculado = calculado.registro;
+    if (calculado.score !== undefined) { datos.scoreScript = calculado.score; datos.checklistScript = calculado.detalle; }
+  }
+  // C7: marcar como prueba deja sello y dice si el trade ya tenía resultado en ese momento
+  if (esPrueba && !t.esPrueba) {
+    datos.marcadoPruebaEn = isoET(Date.now());
+    datos.marcadoPruebaConResultado = (t.primaOut !== null && t.primaOut !== undefined) || t.estado !== 'abierto';
+  }
+  return { datos, notas: g('em-notas').value };
+}
+
 function saveEditTrade() {
   const t = trades.find(x=>x.id===editingId);
   if (!t) return;
-  const reg = leerRegimen('em-reg-');
-  if (reg.error) { notify(reg.error); return; }   // se valida antes de tocar el trade
-  t.modo     = document.getElementById('em-modo').value === 'real' ? 'real' : 'paper';
-  t.primaRef = parseFloat(document.getElementById('em-prima-ref').value)||null;
-  t.estado   = document.getElementById('em-estado').value;
-  t.primaOut = parseFloat(document.getElementById('em-prima-out').value)||null;
-  t.horaOut  = document.getElementById('em-hora-out').value;
-  t.notas    = document.getElementById('em-notas').value;
-  t.esPrueba = document.getElementById('em-prueba').checked;
-  t.delta    = parseFloat(document.getElementById('em-delta').value)||null;
-  t.rsi      = parseFloat(document.getElementById('em-rsi').value)||null;
-  t.iv       = parseFloat(document.getElementById('em-iv').value)||null;
-  t.pnl      = t.primaOut!==null ? Math.round((t.primaOut-t.prima)*100*(t.contratos||1)) : null;
+  const leido = leerEdicion(t);
+  if (leido.error) { notify(leido.error, 'red'); return; }   // se valida antes de tocar el trade
+  const d = leido.datos;
+  // Si cambia la posición (compra ↔ venta) de un trade cerrado, el estado sigue al P&L para no contradecirlo.
+  if (d.direccion !== (t.direccion === 'corto' ? 'corto' : 'largo') && (d.estado === 'ganancia' || d.estado === 'perdida') && d.pnl !== null) d.estado = d.pnl > 0 ? 'ganancia' : 'perdida';
+  const errores = erroresDe({ ...d, ticker: t.ticker, prima: t.prima });
+  if (errores.length) { notify(errores[0], 'red'); return; }
+  const avisos = avisosDe(d, t.id);
 
-  t.spyEntryPrice = parseFloat(document.getElementById('em-spy-entry').value)||null;
-  t.mfeSpyPrice   = parseFloat(document.getElementById('em-mfe-spy').value)||null;
-  t.mfeDelta      = parseFloat(document.getElementById('em-mfe-delta').value)||null;
-  t.spyExitPrice  = parseFloat(document.getElementById('em-spy-out').value)||null;
-  Object.assign(t, reg.valores);
-  if (t.spyEntryPrice && t.mfeSpyPrice && t.mfeDelta && t.prima) {
-    const dirSign = t.tipo === 'PUT' ? -1 : 1;
-    const movSpy  = (t.mfeSpyPrice - t.spyEntryPrice) * dirSign;
-    t.mfePrimaEstimada = Math.max(0, t.prima + movSpy * t.mfeDelta);
-    const tpObjetivo   = t.prima * (1 + TP_DEFAULT);
-    t.pctHaciaTP = tpObjetivo > t.prima ? ((t.mfePrimaEstimada - t.prima) / (tpObjetivo - t.prima)) * 100 : null;
-  } else {
-    t.mfePrimaEstimada = null;
-    t.pctHaciaTP = null;
-  }
+  // C8: cada campo que cambia queda en el historial del registro (solo se agrega), con el valor anterior.
+  const ahora = isoET(Date.now());
+  const cambios = [], asignar = {};
+  CAMPOS_HISTORIAL.forEach(k => {
+    if (!(k in d)) return;                                   // p. ej. el checklist cuando se conserva lo guardado
+    const antes = valorGuardado(t, k);
+    const igual = mismoValor(antes, d[k]) || (antes === null && d[k] === '');   // texto vacío y «no registrado» son lo mismo
+    if (!igual) cambios.push({ en: ahora, campo: k, antes: antes ?? null, despues: d[k] ?? null });
+    else if (!(k in t)) return;                              // sin cambio: no se añaden claves vacías a un registro que no las tenía
+    asignar[k] = d[k];
+  });
+  if (cambios.length) asignar.editadoEn = ahora;
+  Object.assign(t, asignar);
+  if (cambios.length) t.historial = (t.historial || []).concat(cambios);
+  // Campos derivados y de texto libre (no van al historial). A un registro viejo no se le añaden claves vacías:
+  // solo se escriben si ya existían o si traen un valor.
+  // Derivados y sellos. Solo se escriben si el formulario los produjo (undefined = no producidos: no se borran) y, si
+  // el registro no los tenía, solo cuando traen un valor (a un registro viejo no se le añaden claves null).
+  ['mfePrimaEstimada', 'pctHaciaTP', 'marcadoPruebaEn', 'marcadoPruebaConResultado', 'pnlNeto', 'contextoCalculado', 'scoreScript', 'checklistScript']
+    .forEach(k => { if (d[k] !== undefined && (k in t || d[k] !== null)) t[k] = d[k]; });
+  if (!mismoValor(t.pnl ?? null, d.pnl)) t.pnl = d.pnl;
+  if (leido.notas !== (t.notas ?? '')) t.notas = leido.notas;
 
-  save(); closeModal(); renderHistorial(); notify('Trade actualizado ✓','green'); updateSidebar();
+  save(); closeModal(); renderHistorial();
+  const resumen = cambios.length ? `Trade actualizado ✓ · ${cambios.length} cambio${cambios.length>1?'s':''} en el historial` : 'Sin cambios que guardar';
+  notify([resumen, ...avisos.map(a => '⚠ ' + a.texto)].join(' · '), avisos.length ? 'amber' : 'green', avisos.length ? 9000 : 2800);
+  updateSidebar();
 }
 
 async function deleteTrade() {
@@ -2943,7 +4332,7 @@ function showReportTab(id) {
 
 function renderReportes() { renderReporteResumen(); populateComparadores(); }
 
-function closedTrades() { return tradesVista().filter(t=>t.estado!=='abierto' && !t.esPrueba); }
+function closedTrades() { return tradesVista().filter(t=>!esNoTomada(t) && t.estado!=='abierto' && !t.esPrueba); }   // una señal no tomada no es un trade cerrado (C1)
 
 function stats(list) {
   const wins   = list.filter(t=>t.pnl>0);
@@ -3091,14 +4480,15 @@ function renderReporteTicker() {
     tickers.map(ticker => {
       const {trades:ts} = byT[ticker];
       const s = stats(ts);
-      const avgScore = ts.filter(t=>t.score!==undefined).reduce((a,t)=>a+t.score,0)/(ts.filter(t=>t.score!==undefined).length||1);
+      const conScore = ts.filter(t=>scoreDe(t) !== null), sinScore = ts.length - conScore.length;   // score null = checklist sin evaluar
+      const avgScore = conScore.length ? conScore.reduce((a,t)=>a+t.score,0)/conScore.length : null;
       return `<tr>
         <td style="font-weight:600">${ticker}</td>
         <td>${s.total}</td>
         <td><span class="badge ${s.wr>=.38?'badge-green':'badge-red'}">${(s.wr*100).toFixed(0)}%</span></td>
         <td style="color:${s.pnl>=0?'var(--green)':'var(--red)'};font-family:var(--mono)">${fmtMoney(s.pnl)}</td>
         <td style="font-family:var(--mono)">${fmtMoney(s.expect)}</td>
-        <td><span class="badge badge-dim">${avgScore.toFixed(1)}/5</span></td>
+        <td><span class="badge badge-dim">${avgScore === null ? '—' : avgScore.toFixed(1)+'/5 ('+conScore.length+')'}</span>${sinScore ? ` <span class="badge badge-dim" title="Registros con el checklist sin evaluar">${sinScore} sin eval.</span>` : ''}</td>
       </tr>`;
     }).join('') + '</tbody></table>';
 }
@@ -3140,7 +4530,7 @@ function renderReporteMfe() {
       return `<tr onclick="openEdit('${t.id}')" style="cursor:pointer">
         <td>${fmtDate(t.fecha)}</td>
         <td style="font-weight:600">${t.ticker} ${t.tipo}</td>
-        <td><span class="badge badge-dim">${t.score!==undefined?t.score:'—'}/5</span></td>
+        <td><span class="badge badge-dim">${scoreDe(t) !== null ? scoreDe(t)+'/5' : 'sin eval.'}</span></td>
         <td style="font-family:var(--mono)">$${t.prima.toFixed(2)} → $${(t.primaOut||0).toFixed(2)}</td>
         <td style="font-family:var(--mono)">$${t.mfePrimaEstimada!==undefined&&t.mfePrimaEstimada!==null?t.mfePrimaEstimada.toFixed(2):'—'}</td>
         <td style="font-family:var(--mono);font-weight:600;color:${pctColor}">${t.pctHaciaTP.toFixed(0)}%</td>
@@ -3150,8 +4540,8 @@ function renderReporteMfe() {
 
 // Comparativo Paper vs Real. Ignora modoVista: siempre calcula ambas cuentas. Excluye abiertos y pruebas.
 function renderReportePaperReal() {
-  const cerrados = m => trades.filter(t => t.estado!=='abierto' && !t.esPrueba && modoDe(t)===m);
-  const todosDe  = m => trades.filter(t => modoDe(t)===m);
+  const cerrados = m => trades.filter(t => !esNoTomada(t) && t.estado!=='abierto' && !t.esPrueba && modoDe(t)===m);
+  const todosDe  = m => trades.filter(t => !esNoTomada(t) && modoDe(t)===m);
   const avgPct = arr => arr.length ? arr.reduce((a,t)=>a+((t.primaOut-t.prima)/t.prima*100),0)/arr.length : null;
 
   const col = m => {
@@ -3252,27 +4642,49 @@ function renderComparar() {
 /* ═══════════════════════════════════════════════════
    EXPORT
 ═══════════════════════════════════════════════════ */
+function descargarArchivo(blob, nombre) {
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url; a.download = nombre; a.click();
+  URL.revokeObjectURL(url);
+}
+
+// CSV de siempre: mismas 32 columnas, en el mismo orden. Los registros nuevos se leen por sus equivalentes
+// (bbWidthPct en vez de iv; score null = checklist sin evaluar → celda vacía).
 function exportData() {
   const headers = ['Fecha','Cuenta','Versión estrategia','Hora entrada ET','Ticker','Tipo','Strike','Delta','Prima entrada','Prima salida','Contratos','RSI','BB Width/IV','Score','Estado','Hora cierre ET','P&L ($)','SPY entrada','SPY MFE','Delta MFE','Prima MFE est.','% camino a TP','SPY salida','ATR pts','ATR diario pts','Gap / ATR diario','Rango apertura / ATR diario','Cruces VWAP','Eficiencia','Tipo de mercado','Prima referencia','Notas'];
+  const hay = v => v !== null && v !== undefined;
+  const num = v => hay(v) ? v : '';
+  const dec = (v, d) => hay(v) ? v.toFixed(d) : '';
   const rows = trades.map(t => [
-    t.fecha, modoDe(t), t.versionEstrategia||'', t.hora||'', t.ticker, t.tipo, t.strike||'', t.delta||'', t.prima,
-    t.primaOut||'', t.contratos||1, t.rsi||'', t.iv||'', t.score!==undefined?t.score:'',
-    t.estado, t.horaOut||'', t.pnl!==null?t.pnl:'',
-    t.spyEntryPrice||'', t.mfeSpyPrice||'', t.mfeDelta||'',
-    t.mfePrimaEstimada!==undefined&&t.mfePrimaEstimada!==null?t.mfePrimaEstimada.toFixed(2):'',
-    t.pctHaciaTP!==undefined&&t.pctHaciaTP!==null?t.pctHaciaTP.toFixed(0):'',
-    t.spyExitPrice||'',
-    t.regAtr??'', t.regAtrDiario??'', t.regGap??'', t.regRangoAp??'', t.regCruces??'', t.regEfic??'', t.tipoMercado||'',
-    t.primaRef||'',
+    t.fecha, modoDe(t), t.versionEstrategia||'', t.hora||'', t.ticker, t.tipo, num(t.strike), num(t.delta), num(t.prima),
+    num(t.primaOut), t.contratos||1, num(t.rsi), num(bbWidthDe(t)), num(scoreDe(t)),
+    t.estado, t.horaOut||'', num(t.pnl),
+    num(t.spyEntryPrice), num(t.mfeSpyPrice), num(t.mfeDelta),
+    dec(t.mfePrimaEstimada, 2), dec(t.pctHaciaTP, 0),
+    num(t.spyExitPrice),
+    num(t.regAtr), num(t.regAtrDiario), num(t.regGap), num(t.regRangoAp), num(t.regCruces), num(t.regEfic), t.tipoMercado||'',
+    num(t.primaRef),
     t.notas||''
   ]);
   const csv = [headers,...rows].map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n');
-  const blob = new Blob([csv],{type:'text/csv'});
-  const url  = URL.createObjectURL(blob);
-  const a    = document.createElement('a');
-  a.href=url; a.download='0dte-tracker-'+today()+'.csv'; a.click();
-  URL.revokeObjectURL(url);
+  descargarArchivo(new Blob([csv],{type:'text/csv'}), '0dte-tracker-'+today()+'.csv');
   notify('Exportado ✓','green');
+}
+
+/* C13: exportación completa para el modelo. Todos los campos de todos los registros, sin filtrar por cuenta
+   ni excluir pruebas. Va en JSON porque un CSV de 32 columnas no cabe historial, checklistDetalle ni los
+   campos del esquema 2. Es una copia exacta de lo guardado: null significa "no registrado". */
+function exportCompleto() {
+  const salida = {
+    esquema: ESQUEMA_ACTUAL,
+    exportadoEn: isoET(Date.now()),
+    zonaHoraria: ZONA_HORARIA,            // fecha y hora de entrada/salida de cada registro están en esta zona
+    versionEstrategia: estrategia.version,
+    registros: trades,
+  };
+  descargarArchivo(new Blob([JSON.stringify(salida, null, 2)],{type:'application/json'}), '0dte-tracker-completo-'+today()+'.json');
+  notify(`Exportado ✓ (${trades.length} registros, todos los campos)`,'green');
 }
 
 /* ═══════════════════════════════════════════════════
@@ -3363,26 +4775,36 @@ function setGHStatus(msg, color) {
   el.style.color  = color;
 }
 
-function notify(msg, type='') {
+let notifyTimer = null;
+function notify(msg, type='', ms=2800) {
   const el = document.getElementById('notif');
   el.textContent = msg;
-  el.style.color = type==='green'?'var(--green)':type==='red'?'var(--red)':'var(--text)';
+  el.style.color = type==='green'?'var(--green)':type==='red'?'var(--red)':type==='amber'?'var(--amber)':'var(--text)';
   el.classList.add('show');
-  setTimeout(()=>el.classList.remove('show'), 2800);
+  clearTimeout(notifyTimer);
+  notifyTimer = setTimeout(()=>el.classList.remove('show'), ms);
 }
 
 // Init SPY 0DTE v3.1
+document.getElementById('f-contexto-block').innerHTML   = contextoHtml('f-ctx-', {});
+document.getElementById('f-chk-block').innerHTML        = checklistHtml('f-chk-', false);
+document.getElementById('f-motivo-no-tomada').innerHTML = opcionesHtml(MOTIVOS_NO_TOMADA, null, 'Selecciona el motivo…');
+document.getElementById('f-motivo-salida').innerHTML    = opcionesHtml(MOTIVOS_SALIDA, null);
 document.getElementById('f-fecha').value  = today();
 document.getElementById('f-ticker').value = 'SPY';
 const etInit = getETMinutes();
-document.getElementById('f-hora').value = `${String(etInit.h).padStart(2,'0')}:${String(etInit.m).padStart(2,'0')}`;
+document.getElementById('f-hora').value = `${pad2(etInit.h)}:${pad2(etInit.m)}`;
+document.getElementById('f-origen').value = proponerOrigen(today(), `${pad2(etInit.h)}:${pad2(etInit.m)}`);
+apagarChecklist('f-chk-');
 prefillMinCierre();
 updateCalc();
 updateDeltaViz(46);
 setModoNuevo(modoNuevo);
 actualizarSegVista();
 actualizarBotonEstrategia();
-document.getElementById('f-regimen-block').innerHTML = regimenHtml('f-reg-', {});
+toggleCierre();
+calcOCOInline();
+actualizarFormulario();
 
 // Cerrar modales al clic fuera
 document.getElementById('edit-modal').addEventListener('click', e => {
@@ -3394,6 +4816,33 @@ document.getElementById('gh-modal').addEventListener('click', e => {
 document.getElementById('est-edit-modal').addEventListener('click', e => {
   if (e.target === document.getElementById('est-edit-modal')) closeEstEdit();
 });
+// Lo que se recalcula al escribir en «Nuevo Trade» (C2, C5, C6, C10): visibilidad por estado, alineación calculada,
+// completitud del contexto y avisos. Nada de esto valida ni bloquea: al guardar deciden erroresDe() y avisosDe().
+const alEscribir = e => {
+  if (e.target.id === 'f-prima-out') primaOutTocada = true;                  // C6: prima de salida escrita a mano
+  if (String(e.target.id || '').startsWith('f-ctx-')) marcarContextoManual(e.target.id);   // contexto tecleado a mano: se respeta
+  if (e.target.id === 'f-delta') marcarContextoManual('f-delta');
+  if (e.target.id === 'f-spy-entry' || e.target.id === 'f-spy-out') marcarContextoManual(e.target.id === 'f-spy-entry' ? 'spyEntryPrice' : 'spyExitPrice');
+  if ((e.target.id === 'f-fecha' || e.target.id === 'f-hora') && !origenManual) proponerOrigenForm();   // C5
+  if (e.target.id === 'f-prima' && !primaOutTocada) {                        // la prima sugerida sigue a la de entrada
+    const sugerida = primaOutSugerida();
+    if (sugerida !== null) { document.getElementById('f-prima-out').value = sugerida; calcResultado(); }
+  }
+  actualizarFormulario();
+};
+const paginaNueva = document.getElementById('page-nueva');
+paginaNueva.addEventListener('input',  alEscribir);
+paginaNueva.addEventListener('change', alEscribir);
+document.getElementById('f-origen').addEventListener('change', () => { origenManual = true; });   // C5: origen elegido a mano
+// Lo mismo en el modal de edición
+const alEditar = e => {
+  if (e.target.id === 'em-delta') emCalculo = null;                // delta tecleado a mano: el botón ya no lo considera suyo
+  if (e.target.id === 'em-prima-out' && document.getElementById('em-prima-auto')) document.getElementById('em-prima-auto').checked = false;   // C6: prima reescrita → ya no es la sugerida
+  actualizarEdicion();
+};
+const cuerpoEdicion = document.getElementById('edit-modal-body');
+cuerpoEdicion.addEventListener('input',  alEditar);
+cuerpoEdicion.addEventListener('change', alEditar);
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   const m = document.getElementById('est-edit-modal');
