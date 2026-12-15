@@ -14,8 +14,10 @@ function esperadoDe(trades) {
   const wins     = cerrados.filter(t => t.pnl > 0).length;
   const pnl      = cerrados.reduce((a, t) => a + (t.pnl || 0), 0);
   const dinero   = v => (v >= 0 ? '+$' : '-$') + Math.abs(v).toFixed(0);
-  return { tomados: tomados.length, cerrados: cerrados.length, wins, perdidas: cerrados.length - wins, pnl,
-           pnlTxt: dinero(pnl), capital: '$' + (2800 + pnl).toFixed(0), wr: cerrados.length ? Math.round(wins / cerrados.length * 100) + '%' : '—%' };
+  // el win rate se calcula sobre los trades CON resultado (los sin él no lo diluyen), igual que la app
+  const decididos = cerrados.filter(t => t.pnl !== null && t.pnl !== undefined).length;
+  return { tomados: tomados.length, cerrados: cerrados.length, wins, perdidas: decididos - wins, pnl,
+           pnlTxt: dinero(pnl), capital: '$' + (2800 + pnl).toFixed(0), wr: decididos ? Math.round(wins / decididos * 100) + '%' : '—%' };
 }
 
 // Carga `trades`, comprueba dashboard, historial, informes y exportación. Devuelve el texto del CSV exportado.

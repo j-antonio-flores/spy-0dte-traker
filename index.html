@@ -2045,7 +2045,8 @@ function renderDashboard() {
   const closed = closedTrades();
   const pnl    = closed.reduce((a,t) => a+(t.pnl||0), 0);
   const wins   = closed.filter(t => t.pnl > 0).length;
-  const wr     = closed.length ? Math.round(wins/closed.length*100) : null;
+  const conResultado = closed.filter(t => t.pnl !== null);   // los sin resultado (p. ej. liquidaciones) no diluyen el win rate
+  const wr     = conResultado.length ? Math.round(wins/conResultado.length*100) : null;
 
   const pnlEl  = document.getElementById('s-pnl');
   pnlEl.textContent  = fmtMoney(pnl);
@@ -2054,7 +2055,7 @@ function renderDashboard() {
 
   document.getElementById('s-wr').textContent = wr !== null ? wr+'%' : '—%';
   document.getElementById('s-wr').className   = 'stat-val ' + (wr>=38?'green':wr!==null?'red':'');
-  document.getElementById('s-wr-meta').textContent = wr !== null ? `${wins}G / ${closed.length-wins}P` : 'sin datos';
+  document.getElementById('s-wr-meta').textContent = wr !== null ? `${wins}G / ${conResultado.length-wins}P` : 'sin datos';
 
   // Racha
   let streak=0, streakType='';
@@ -4340,7 +4341,10 @@ function stats(list) {
   const pnl    = list.reduce((a,t)=>a+(t.pnl||0),0);
   const avgWin  = wins.length   ? wins.reduce((a,t)=>a+t.pnl,0)/wins.length   : 0;
   const avgLoss = losses.length ? losses.reduce((a,t)=>a+t.pnl,0)/losses.length : 0;
-  const wr      = list.length   ? wins.length/list.length : 0;
+  // El win rate se calcula sobre los trades CON resultado: uno sin él (p. ej. una liquidación sin precio de cierre)
+  // no debe diluirlo. El total y la expectativa siguen contando todos.
+  const decididos = wins.length + losses.length;
+  const wr      = decididos     ? wins.length/decididos   : 0;
   const expect  = list.length   ? pnl/list.length : 0;
   return { wins:wins.length, losses:losses.length, total:list.length, pnl, avgWin, avgLoss, wr, expect };
 }
