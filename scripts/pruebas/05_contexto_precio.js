@@ -252,5 +252,25 @@ const registro = (id, fecha, hora, extra) => Object.assign({ id, decision: 'toma
     ok('sin red: se queda con los precios del navegador sin romper nada', A3.w.eval('preciosSpy.dias.length') === 1);
   }
 
+  // ───────────────────────── Stop por MARK-20% (formato de cuentas nuevas de TOS) ─────────────────────────
+  seccion('Formato MARK del disparador del stop');
+  {
+    const csv = ['Account Order History', 'Notes,,Time Placed,Spread,Side,Qty,Pos Effect,Symbol,Exp,Strike,Type,PRICE,,TIF,Status',
+      ',,12/15/26 11:01:58,SINGLE,BUY,+1,TO OPEN,SPY,15 DEC 26,693,PUT,~,MKT,DAY,FILLED',
+      ',,12/15/26 11:01:58,SINGLE,SELL,-1,TO CLOSE,SPY,15 DEC 26,693,PUT,TRG+10.00%,LMT,DAY,CANCELED',
+      ',,,TRG BY #1009017320885,,,,,,,,1.83,LMT,,',
+      ',,,OCO #1009017320886,,,,,,,,,,,',
+      ',,12/15/26 11:01:58,SINGLE,SELL,-1,TO CLOSE,SPY,15 DEC 26,693,PUT,~,MKT,DAY,FILLED',
+      ',,,TRG BY #1009017320885,,,,,,,,MARK-20.00%,TR,MARK,',
+      ',,,OCO #1009017320886,,,,,,,,1.38,STP,,', '',
+      'Account Trade History',
+      ',Exec Time,Spread,Side,Qty,Pos Effect,Symbol,Exp,Strike,Type,Price,Net Price,Order Type',
+      ',12/15/26 11:01:58,SINGLE,BUY,+1,TO OPEN,SPY,15 DEC 26,693,PUT,1.72,1.72,MKT'].join('\r\n');
+    const { w } = cargar(null, []); await tick(100);
+    const r = w.eval('parseTosCsv(' + JSON.stringify(csv) + ')');
+    const t = r.trades[0];
+    ok('disparador MARK-20% del stop: slPct 20 y slPrecio 1.38 (como TRG-20%)', t && t.slPct === 20 && t.slPrecio === 1.38 && t.tpPct === 10 && t.tpPrecio === 1.83, t && JSON.stringify([t.slPct, t.slPrecio, t.tpPct, t.tpPrecio]));
+  }
+
   finalizar('Contexto calculado desde el precio');
 })();

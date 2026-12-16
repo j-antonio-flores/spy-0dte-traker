@@ -2353,8 +2353,10 @@ function tosOrdenes(seccion) {
   (seccion || []).filter(l => l.trim()).slice(1).forEach(linea => {       // la primera fila es la cabecera
     const v = tosParseCsvLine(linea);
     const esHija = v.some(x => /^(TRG BY|OCO) #/.test(x));
-    const pctTxt = v.find(x => /^TRG[+-]?\d/.test(x));
-    const pct    = pctTxt ? parseFloat(pctTxt.slice(3)) : undefined;     // con signo: TRG-30.00% → −30
+    const pctTxt = v.find(x => /^(TRG|MARK)[+-]?\d/.test(x));
+    // el disparador puede venir como TRG±X% (relativo al precio de entrada) o MARK±X% (relativo al precio de marca
+    // de la opción, formato que TOS usa en las cuentas nuevas); en ambos casos el dato es el % configurado
+    const pct    = pctTxt ? parseFloat(pctTxt.replace(/^(TRG|MARK)/, '').replace('%', '')) : undefined;   // con signo: −30
     if (!esHija) {
       const instante = tosInstante(v[2] || '');
       if (!instante) return;                                             // texto suelto de otra sección
