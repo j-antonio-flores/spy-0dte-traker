@@ -32,7 +32,11 @@ async function comprobar(nombre, trades) {
   ok(`${nombre}: el historial lista los ${trades.length}`, w.document.querySelectorAll('#hist-body tr').length === trades.length);
   ['resumen', 'por-hora', 'por-mes', 'por-ticker', 'mfe', 'paper-real', 'por-version', 'regimen', 'modelo', 'comparar'].forEach(t => w.showReportTab(t));
   ok(`${nombre}: los 10 informes se renderizan sin excepciones`, llamadas.errores.length === 0, JSON.stringify(llamadas.errores).slice(0, 300));
-  ok(`${nombre}: sin peticiones de red al abrir (GitHub sin configurar)`, llamadas.fetch.length === 0);
+  // al abrir solo se pide el archivo público de precios (auto-refresco); nunca la API de GitHub sin configurar
+  const aApi = llamadas.fetch.filter(f => f.url.includes('api.github.com')).length;
+  const aPrecios = llamadas.fetch.filter(f => f.url.includes('spy_precios.json')).length;
+  ok(`${nombre}: al abrir, la única petición de red es el auto-refresco de precios (nunca la API de GitHub sin configurar)`,
+     aApi === 0 && aPrecios >= 1 && aPrecios === llamadas.fetch.length, JSON.stringify(llamadas.fetch.map(f => f.url)));
   w.exportData();
   return blobTexto(w, llamadas.downloads[0]);
 }

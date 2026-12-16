@@ -220,5 +220,37 @@ const registro = (id, fecha, hora, extra) => Object.assign({ id, decision: 'toma
     ok('guardar sin tocar después no altera el registro', JSON.stringify(porId(A, 'e_con_dato')) === JSON.stringify(c));
   }
 
+  // ───────────────────────── Auto-refresco desde el repo ─────────────────────────
+  seccion('Auto-refresco de precios desde GitHub raw al abrir la app');
+  {
+    // un paquete con tres velas del 11/12 (10:45–10:47 ET = 15:45–15:47 UTC): la app debe bajarlo sola al arrancar
+    const seg = h => Date.UTC(2026, 11, 24, 15, h - 10) / 1000;
+    const paquete = { fuente: 'prueba', version: 1, actualizado: '2026-12-15T20:00:00-05:00',
+                      minutos: [[seg(45), 1, 1, 1, 1, 1], [seg(46), 1, 1, 1, 1, 1], [seg(47), 1, 1, 1, 1, 1]], diarias: [] };
+    const fetchRepo = async url => url.includes('spy_precios.json')
+      ? { ok: true, json: async () => paquete }
+      : { ok: false, json: async () => ({}) };
+    const A = app([], { fetch: fetchRepo }); const w = A.w;
+    await tick(400);
+    ok('al abrir la app baja los precios del repo solo y los guarda en el navegador',
+       w.eval('preciosLeidos') === true && w.eval('preciosSpy.dias.length') === 1
+       && JSON.parse(w.localStorage.getItem('ot_0dte_precios_spy')).minutos.length === 3
+       && /Precios de SPY cargados/.test(texto(w, 'f-precios-estado')), texto(w, 'f-precios-estado'));
+    const r = w.contextoSpyEn(msDe(w, '2026-12-24', '10:47'), 'hora');
+    // el lote de prueba solo trae 1 día de velas: los indicadores necesitan 8 días previos, así que aquí se espera
+    // el motivo «poco histórico» — basta para probar que los precios bajados solos quedaron listos y usables
+    ok('…y con esos precios calcula (o explica por qué no puede) sin cargar nada a mano', r && (r.valores || r.motivo === 'poco_historico'), JSON.stringify(r.motivo || 'ok'));
+    // si lo del navegador ya está al día, no avisa ni re-escribe
+    const A2 = app([], { fetch: fetchRepo, antes: win => win.localStorage.setItem('ot_0dte_precios_spy', JSON.stringify(paquete)) });
+    await tick(400);
+    const antes = A2.w.localStorage.getItem('ot_0dte_precios_spy');
+    await tick(100);
+    ok('si lo guardado ya está al día, no re-descarga', A2.w.localStorage.getItem('ot_0dte_precios_spy') === antes);
+    // sin red: se queda con lo que haya
+    const A3 = app([], { fetch: async () => { throw new TypeError('sin red'); }, antes: win => win.localStorage.setItem('ot_0dte_precios_spy', JSON.stringify(paquete)) });
+    await tick(400);
+    ok('sin red: se queda con los precios del navegador sin romper nada', A3.w.eval('preciosSpy.dias.length') === 1);
+  }
+
   finalizar('Contexto calculado desde el precio');
 })();

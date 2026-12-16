@@ -3172,6 +3172,29 @@ function precioSalida(fecha, horaOut, exacta) {
   return elegido ? elegido.c : null;
 }
 
+// Auto-refresco: el archivo de precios viaja en el repo (público), y GitHub raw permite bajarlo desde la página.
+// Así no hay que cargar el archivo a mano después de cada «actualizar»: al abrir la app se descarga y guarda solo.
+// Si falla la red, se queda con lo que haya en este navegador; el botón manual sigue como respaldo.
+const URL_PRECIOS_REPO = 'https://raw.githubusercontent.com/j-antonio-flores/spy-0dte-traker/main/datos/spy_precios.json';
+function refrescarPreciosGitHub() {
+  fetch(URL_PRECIOS_REPO, { cache: 'no-store' })
+    .then(r => r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)))
+    .then(paquete => {
+      if (!Array.isArray(paquete.minutos) || !paquete.minutos.length) throw new Error('sin velas');
+      const guardado = JSON.parse(localStorage.getItem(PRECIOS_KEY) || 'null');
+      const ultimaGuardada = guardado && guardado.minutos.length ? guardado.minutos[guardado.minutos.length - 1][0] : 0;
+      const ultimaNueva = paquete.minutos[paquete.minutos.length - 1][0];
+      if (ultimaNueva <= ultimaGuardada) return;                       // lo de este navegador ya está al día
+      preciosSpy = prepararPrecios(paquete);
+      preciosLeidos = true;
+      const dias = guardarPrecios(paquete);
+      notify(`Precios de SPY actualizados (${wiso2(preciosSpy)})` + (dias ? '' : ' · solo para esta sesión'), 'green', 6000);
+      actualizarFormulario();
+    })
+    .catch(() => { /* sin red o archivo viejo en el repo: se queda lo que haya */ });
+}
+const wiso2 = P => 'del ' + fmtDate(P.dias[0]) + ' al ' + fmtDate(P.dias[P.dias.length - 1]);
+
 /* ── formulario «Nuevo Trade» ── */
 function instanteFormulario() {     // { ms, origen } del momento de la decisión según el formulario
   const fecha = document.getElementById('f-fecha').value, hora = document.getElementById('f-hora').value;
@@ -4856,6 +4879,7 @@ document.addEventListener('keydown', e => {
 // Cargar desde GitHub (si hay config) y luego renderizar
 loadFromGitHub().then(() => renderDashboard());
 cargarEstrategiaGitHub();
+refrescarPreciosGitHub();
 </script>
 </body>
 </html>
